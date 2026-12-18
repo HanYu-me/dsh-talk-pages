@@ -29,8 +29,8 @@ export interface TalkMapRuntime {
   sessionQuery?: SessionQueryService
   /** Deployment default model route (from ctx.agentDefaultModel). */
   modelDefault?: () => { provider: string; model: string; reasoningEffort?: string }
-  /** Deployment default agent preset id (from ctx.agentPresets). */
-  presetDefault?: () => string
+  /** Deployment default agent preset id (from ctx.agentPresets); undefined when none is configured. */
+  presetDefault?: () => Promise<string | undefined>
   /**
    * Full-text search over every conversation, on the Host's own corpus query
    * service. `cwd` scopes it to one workspace (the drawer); absent = the whole
@@ -184,7 +184,7 @@ export function mountTalkMapRoutes(
             model = runtime.modelDefault?.() ?? null
           } catch { /* unresolved default model config */ }
           try {
-            preset = runtime.presetDefault?.() ?? null
+            preset = (await runtime.presetDefault?.()) ?? null
           } catch { /* no presets composed */ }
           sendJson(response, 200, { model, preset })
           return

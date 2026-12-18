@@ -195,6 +195,19 @@ try {
     assert.deepEqual(json, { model: { provider: 'prov', model: 'mod' }, preset: 'preset-x' })
   })
 
+  await ok('GET /defaults reads the preset the DSH 0.3 way (resolve(), no defaultId)', async () => {
+    const presets = services.agentPresets
+    delete presets.defaultId
+    presets.resolve = async () => ({ id: 'preset-y' })
+    let { json } = await call('GET', '/talk-pages/defaults')
+    assert.equal(json.preset, 'preset-y')
+    presets.resolve = async () => { throw new Error('agent-preset/no-default') }
+    ;({ json } = await call('GET', '/talk-pages/defaults'))
+    assert.equal(json.preset, null)
+    delete presets.resolve
+    presets.defaultId = 'preset-x'
+  })
+
   await ok('POST /cards/upsert persists a card', async () => {
     const { status, json } = await call('POST', '/talk-pages/cards/upsert', {
       cards: { 'card-a': { boardId: 'inbox', sessionId: 'session-a', x: 1, y: 2, createdAt: 3 } },

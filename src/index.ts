@@ -370,9 +370,24 @@ export function apply(ctx: OuterContext): void {
     }, 'dsh-talk-pages: session query')
   })
   ctx.inject(['agentPresets'], (injected: unknown) => {
-    const services = injected as { agentPresets: { defaultId: string }; effect(cb: () => () => void, label?: string): void }
+    const services = injected as {
+      // DSH 0.2 exposed the default preset as `defaultId`; 0.3 removed it and
+      // resolves the default with `resolve()` (no id). Both are read here.
+      agentPresets: { defaultId?: string; resolve?(id?: string): Promise<{ id: string }> }
+      effect(cb: () => () => void, label?: string): void
+    }
     services.effect(() => {
-      runtime.presetDefault = () => services.agentPresets.defaultId
+      const presets = services.agentPresets
+      runtime.presetDefault = async () => {
+        if (typeof presets.defaultId === 'string' && presets.defaultId !== '') return presets.defaultId
+        if (typeof presets.resolve !== 'function') return undefined
+        try {
+          return (await presets.resolve()).id
+        } catch {
+          // agent-preset/no-default: no default preset is configured.
+          return undefined
+        }
+      }
       return () => { delete runtime.presetDefault }
     }, 'dsh-talk-pages: preset default')
   })

@@ -10,6 +10,7 @@ import type { Box, Card } from '../shared/model.ts'
 import type { ReportEntry } from './reports-types.ts'
 import { reportsStore, reportsUi } from './reports-store.ts'
 import { formatMonthDay } from './report-actions.ts'
+import { pageOfCard } from './pages.ts'
 import { activeLocale, subscribeLocale, t } from './i18n.ts'
 import { mapUi } from './map-state.ts'
 import styles from './talk-pages.module.css'
@@ -17,6 +18,8 @@ import styles from './talk-pages.module.css'
 export interface UnreadReportsPanelProps {
   cards: Readonly<Record<string, Card>>
   boxes: Readonly<Record<string, Box>> | undefined
+  activePage: string
+  sessionPage: ReadonlyMap<string, string>
   titleOfSession: (sessionId: string) => string
   onFocusCard: (cardId: string) => void
   onClose: () => void
@@ -39,7 +42,9 @@ interface BoxGroup {
 export function UnreadReportsPanel(props: UnreadReportsPanelProps): React.JSX.Element {
   useSyncExternalStore(subscribeLocale, activeLocale, activeLocale)
   const snapshot = useSyncExternalStore(reportsStore.subscribe, reportsStore.getSnapshot)
+  const uiState = useSyncExternalStore(reportsUi.subscribe, reportsUi.getSnapshot)
   const [busyConv, setBusyConv] = useState<string | null>(null)
+  const scope = uiState.unreadScope
 
   useEffect(() => {
     const release = mapUi.claimEscape('reports-unread')
@@ -66,6 +71,10 @@ export function UnreadReportsPanel(props: UnreadReportsPanelProps): React.JSX.El
       if (!entry.countsForUnread) continue
       if (entry.status !== 'unread' && entry.status !== 'updated') continue
       const match = cardBySession.get(entry.owner.sessionId)
+      if (scope === 'page') {
+        if (match === undefined) continue
+        if (pageOfCard(match.card, props.boxes, props.sessionPage) !== props.activePage) continue
+      }
       const boxId = match?.card.boxId !== undefined && props.boxes?.[match.card.boxId] !== undefined
         ? match.card.boxId
         : '__ungrouped__'
@@ -107,7 +116,7 @@ export function UnreadReportsPanel(props: UnreadReportsPanelProps): React.JSX.El
       return a.title.localeCompare(b.title)
     })
     return result
-  }, [snapshot.version, props.cards, props.boxes, props.titleOfSession])
+  }, [snapshot.version, props.cards, props.boxes, props.titleOfSession, scope, props.activePage, props.sessionPage])
 
   const total = groups.reduce((sum, g) => sum + g.count, 0)
 
@@ -117,24 +126,47 @@ export function UnreadReportsPanel(props: UnreadReportsPanelProps): React.JSX.El
       role="dialog"
       aria-label={t('report.unreadPanelTitle')}
       data-talkmap-unread-panel=""
+      data-talkmap-unread-scope-active={scope}
       onClick={(event) => { event.stopPropagation() }}
       onPointerDown={(event) => { event.stopPropagation() }}
     >
       <div className={styles['reportDrawerHead']}>
-        <div className={styles['reportDrawerTitleWrap']}>
-          <div className={styles['reportDrawerTitle']}>{t('report.unreadPanelTitle')}</div>
-          <div className={styles['reportDrawerSub']}>{t('report.unreadTotal', { n: String(total) })}</div>
+        <div className={styles['reportDrawerHeadTop']}>
+          <div className={styles['reportDrawerTitleWrap']}>
+            <div className={styles['reportDrawerTitle']}>{t('report.unreadPanelTitle')}</div>
+            <div className={styles['reportDrawerSub']}>{t('report.unreadTotal', { n: String(total) })}</div>
+          </div>
+          <button
+            type="button"
+            className={styles['drawerClose']}
+            title={t('stack.close')}
+            aria-label={t('stack.close')}
+            data-talkmap-unread-panel-close=""
+            onClick={props.onClose}
+          >
+            ×
+          </button>
         </div>
-        <button
-          type="button"
-          className={styles['drawerClose']}
-          title={t('stack.close')}
-          aria-label={t('stack.close')}
-          data-talkmap-unread-panel-close=""
-          onClick={props.onClose}
-        >
-          ×
-        </button>
+        <div className={styles['reportScopeToggle']} role="group" aria-label={t('report.unreadPanelTitle')}>
+          <button
+            type="button"
+            className={`${styles['reportScopeBtn']}${scope === 'page' ? ` ${styles['reportScopeBtnOn']}` : ''}`}
+            aria-pressed={scope === 'page'}
+            data-talkmap-unread-scope="page"
+            onClick={() => { reportsUi.setUnreadScope('page') }}
+          >
+            {t('report.scope.page')}
+          </button>
+          <button
+            type="button"
+            className={`${styles['reportScopeBtn']}${scope === 'all' ? ` ${styles['reportScopeBtnOn']}` : ''}`}
+            aria-pressed={scope === 'all'}
+            data-talkmap-unread-scope="all"
+            onClick={() => { reportsUi.setUnreadScope('all') }}
+          >
+            {t('report.scope.all')}
+          </button>
+        </div>
       </div>
       <div className={styles['reportDrawerBody']}>
         {groups.length === 0

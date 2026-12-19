@@ -207,6 +207,9 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
   const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null)
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const pendingFocusCardRef = useRef<string | null>(null)
+  /** Preserve React Flow v12 measured dimensions so updating selection/highlight
+   * never temporarily flips a card to `visibility: hidden` mid-double-click. */
+  const measuredDimsRef = useRef<Map<string, { width: number; height: number }>>(new Map())
   const reportsSnap = useSyncExternalStore(reportsStore.subscribe, reportsStore.getSnapshot)
   const reportsUiState = useSyncExternalStore(reportsUi.subscribe, reportsUi.getSnapshot)
   const [pendingSpawn, setPendingSpawn] = useState<PendingSpawn | null>(null)
@@ -737,6 +740,9 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
     const release = mapUi.claimEscape('selection')
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        // Yield Escape to an open report drawer / unread panel / context menu.
+        if (reportsUi.getSnapshot().drawerSessionId !== null || reportsUi.getSnapshot().unreadOpen) return
+        if (typeof document !== 'undefined' && document.querySelector('[role="menu"]') !== null) return
         event.stopPropagation()
         setSelectedIds(new Set())
         setSelectedEdgeIds(new Set())
@@ -1012,6 +1018,7 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
           ...(reportsSnap.bySession[card.sessionId] !== undefined ? { reports: reportsSnap.bySession[card.sessionId] } : {}),
           ...(highlightedCardId === cardId ? { highlighted: true } : {}),
           }
+        const measured = measuredDimsRef.current.get(cardId)
         return {
           id: cardId,
           type: 'sessionCard' as const,
@@ -1020,6 +1027,7 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
           position: dragging || slot === undefined
             ? { x: card.x + (memberShift[cardId]?.dx ?? 0), y: card.y + (memberShift[cardId]?.dy ?? 0) }
             : { x: slot.x, y: slot.y },
+          ...(measured !== undefined ? { measured } : {}),
           // Batch mode shows the pick as the card's ring; otherwise it is the
           // canvas selection.
           selected: batchMode ? batchPicks.has(cardId) : liveSelectedIds.has(cardId),
@@ -1390,6 +1398,9 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
 
   const onNodesChange = (changes: NodeChange<TalkMapNode>[]): void => {
     for (const change of changes) {
+      if (change.type === 'dimensions' && change.dimensions !== undefined) {
+        measuredDimsRef.current.set(change.id, change.dimensions)
+      }
       if (change.type === 'position' && change.position !== undefined) {
         if (change.id.startsWith('frame-')) {
           // Moving a folder: the members are not translated card by card any
@@ -2550,10 +2561,15 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
         onNodeClick={(event, node) => {
           // Batch mode: the card's own onPick already handled the click.
           if (batchMode) return
-          // A single left click on a card jumps straight into that conversation.
+          // Single left click on a card shows its report drawer (even if empty)
+          // and keeps the card highlighted on screen. Double click opens the chat.
           if (node.type === 'sessionCard') {
             const data = (node as SessionCardNodeType).data
-            if (!data.ghost) openSession(data.sessionId)
+            if (data.ghost) return
+            setSelectedIds([node.id])
+            setHighlightedCardId(node.id)
+            if (highlightTimer.current !== undefined) clearTimeout(highlightTimer.current)
+            reportsUi.openDrawer(data.sessionId)
             return
           }
           if (node.type !== 'wsFrame') return
@@ -2569,6 +2585,15 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
             }
             return new Set([frameId])
           })
+        }}
+        onNodeDoubleClick={(event, node) => {
+          if (batchMode) return
+          if (node.type !== 'sessionCard') return
+          const data = (node as SessionCardNodeType).data
+          if (data.ghost) return
+          event.stopPropagation()
+          reportsUi.closeDrawer()
+          openSession(data.sessionId)
         }}
         onPaneContextMenu={(event) => { openMenu(event as MouseEvent, 'pane') }}
         onNodeContextMenu={(event, node) => {
@@ -2665,12 +2690,23 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
               workspaceTitle={boxes[activeDrawer.groupId]?.title ?? wsTitles.get(activeDrawer.groupId) ?? t('frame.unknown')}
               items={drawerItems(activeDrawer.groupId)}
               links={drawerWireLinks}
+              onSelectCard={(cardId) => {
+                const card = visibleCards[cardId]
+                if (card === undefined) return
+                setSelectedIds([cardId])
+                setHighlightedCardId(cardId)
+                if (highlightTimer.current !== undefined) clearTimeout(highlightTimer.current)
+                reportsUi.openDrawer(card.sessionId)
+              }}
               onOpenCard={(cardId) => {
                 const card = visibleCards[cardId]
                 // Deliberately NOT clearing the drawer: jumping into a
                 // conversation and coming back should land on the same folder
                 // at the same scroll position.
-                if (card !== undefined) openSession(card.sessionId)
+                if (card !== undefined) {
+                  reportsUi.closeDrawer()
+                  openSession(card.sessionId)
+                }
               }}
               // Right-click inside the drawer opens the SAME card menu as the
               // grid: 置顶 / 重命名 / 标为未读 / 归档 / 删除 / 批量.
@@ -2694,6 +2730,8 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
             <UnreadReportsPanel
               cards={canvasState.cards}
               boxes={boxes}
+              activePage={activePage}
+              sessionPage={sessionWs}
               titleOfSession={sessionId => renamedTitles[sessionId] ?? sessions.byId[sessionId]?.displayTitle ?? sessionId}
               onFocusCard={jumpToCard}
               onClose={() => { reportsUi.setUnreadOpen(false) }}
@@ -2708,7 +2746,11 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
               digest={canvasState.digests[reportsUiState.drawerSessionId]}
               highlightPath={reportsUiState.highlightPath}
               cardSessionIds={cardSessionIds}
-              onClose={() => { reportsUi.closeDrawer() }}
+              onOpenSession={openSession}
+              onClose={() => {
+                setHighlightedCardId(null)
+                reportsUi.closeDrawer()
+              }}
             />
           )
         : null}

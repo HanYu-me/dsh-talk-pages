@@ -30,6 +30,7 @@ export interface ReportDrawerProps {
   digest: Digest | undefined
   highlightPath: string | null
   cardSessionIds: ReadonlySet<string>
+  onOpenSession: (sessionId: string) => void
   onClose: () => void
 }
 
@@ -520,23 +521,27 @@ export function ReportDrawer(props: ReportDrawerProps): React.JSX.Element {
   const [markingAll, setMarkingAll] = useState(false)
   const [rowMenu, setRowMenu] = useState<{ state: MenuState; key: string } | null>(null)
 
+  const escStateRef = useRef({ rowMenu, onClose: props.onClose })
+  escStateRef.current = { rowMenu, onClose: props.onClose }
+
   useEffect(() => {
     const release = mapUi.claimEscape('reports-drawer')
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       event.stopPropagation()
-      if (rowMenu !== null) {
+      event.stopImmediatePropagation()
+      if (escStateRef.current.rowMenu !== null) {
         setRowMenu(null)
         return
       }
-      props.onClose()
+      escStateRef.current.onClose()
     }
     window.addEventListener('keydown', onKeyDown, { capture: true })
     return () => {
       window.removeEventListener('keydown', onKeyDown, { capture: true })
       release()
     }
-  }, [props.onClose, rowMenu])
+  }, [])
 
   const { root, entries, excludeRules, scanning } = useMemo(
     () => reportsStore.entriesForSession(props.sessionId),
@@ -668,60 +673,75 @@ export function ReportDrawer(props: ReportDrawerProps): React.JSX.Element {
       onPointerDown={(event) => { event.stopPropagation() }}
     >
       <div className={styles['reportDrawerHead']}>
-        <div className={styles['reportDrawerTitleWrap']}>
-          <div className={styles['reportDrawerTitle']} title={props.title}>{props.title}</div>
-          <div className={styles['reportDrawerSub']}>
-            {t('report.drawerTitle')}
-            {scanning ? ` · ${t('report.scanning')}` : ''}
+        <div className={styles['reportDrawerHeadTop']}>
+          <div className={styles['reportDrawerTitleWrap']}>
+            <div className={styles['reportDrawerTitle']} title={props.title}>{props.title}</div>
+            <div className={styles['reportDrawerSub']}>
+              {t('report.drawerTitle')}
+              {scanning ? ` · ${t('report.scanning')}` : ''}
+            </div>
           </div>
+          <button
+            type="button"
+            className={styles['drawerClose']}
+            title={t('stack.close')}
+            aria-label={t('stack.close')}
+            data-talkmap-report-drawer-close=""
+            onClick={() => {
+              reportsUi.clearHighlight()
+              props.onClose()
+            }}
+          >
+            ×
+          </button>
         </div>
-        {unreadPaths.length > 0
-          ? (
-              <button
-                type="button"
-                className={styles['reportActionBtnPrimary']}
-                disabled={markingAll}
-                data-talkmap-report-mark-all-read=""
-                onClick={() => {
-                  setMarkingAll(true)
-                  void reportsStore.markMany(unreadPaths, 'read', root)
-                    .catch((err) => { setError(String(err)) })
-                    .finally(() => { setMarkingAll(false) })
-                }}
-              >
-                {t('report.action.markAllRead')}
-              </button>
-            )
-          : null}
-        <button
-          type="button"
-          className={styles['reportActionBtn']}
-          disabled={rescanning || root === ''}
-          title={t('report.rescan')}
-          data-talkmap-report-rescan=""
-          onClick={() => {
-            if (root === '') return
-            setRescanning(true)
-            void reportsStore.rescan({ root, sessionId: props.sessionId })
-              .catch((err) => { setError(String(err)) })
-              .finally(() => { setRescanning(false) })
-          }}
-        >
-          {t('report.rescan')}
-        </button>
-        <button
-          type="button"
-          className={styles['drawerClose']}
-          title={t('stack.close')}
-          aria-label={t('stack.close')}
-          data-talkmap-report-drawer-close=""
-          onClick={() => {
-            reportsUi.clearHighlight()
-            props.onClose()
-          }}
-        >
-          ×
-        </button>
+        <div className={styles['reportDrawerHeadActions']}>
+          <button
+            type="button"
+            className={styles['reportActionBtnPrimary']}
+            data-talkmap-report-enter=""
+            onClick={() => {
+              reportsUi.closeDrawer()
+              props.onOpenSession(props.sessionId)
+            }}
+          >
+            {t('report.action.enterSession')}
+          </button>
+          {unreadPaths.length > 0
+            ? (
+                <button
+                  type="button"
+                  className={styles['reportActionBtn']}
+                  disabled={markingAll}
+                  data-talkmap-report-mark-all-read=""
+                  onClick={() => {
+                    setMarkingAll(true)
+                    void reportsStore.markMany(unreadPaths, 'read', root)
+                      .catch((err) => { setError(String(err)) })
+                      .finally(() => { setMarkingAll(false) })
+                  }}
+                >
+                  {t('report.action.markAllRead')}
+                </button>
+              )
+            : null}
+          <button
+            type="button"
+            className={styles['reportActionBtn']}
+            disabled={rescanning || root === ''}
+            title={t('report.rescan')}
+            data-talkmap-report-rescan=""
+            onClick={() => {
+              if (root === '') return
+              setRescanning(true)
+              void reportsStore.rescan({ root, sessionId: props.sessionId })
+                .catch((err) => { setError(String(err)) })
+                .finally(() => { setRescanning(false) })
+            }}
+          >
+            {t('report.rescan')}
+          </button>
+        </div>
       </div>
 
       <div
@@ -752,7 +772,11 @@ export function ReportDrawer(props: ReportDrawerProps): React.JSX.Element {
             <span className={styles['reportSectionCount']}>{categorized.reports.length}</span>
           </div>
           {categorized.reports.length === 0
-            ? <div className={styles['reportEmpty']}>{t('report.empty.reports')}</div>
+            ? (
+                <div className={styles['reportEmpty']} data-talkmap-report-empty="">
+                  {entries.length === 0 ? t('report.empty.none') : t('report.empty.reports')}
+                </div>
+              )
             : (
                 <FamilyList
                   groups={categorized.reports}

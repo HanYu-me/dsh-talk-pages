@@ -118,6 +118,8 @@ export interface StackDrawerProps {
   workspaceTitle: string
   items: readonly StackEntry[]
   onOpenCard: (cardId: string) => void
+  /** Single click on a card: show its report drawer without closing the map. */
+  onSelectCard?: (cardId: string) => void
   /** Right-click on a card: the same card menu the grid uses. */
   onCardMenu?: (cardId: string, event: React.MouseEvent) => void
   /**
@@ -769,7 +771,15 @@ export function StackDrawer(props: StackDrawerProps): React.JSX.Element {
                   props.onReorder?.(moving, index)
                 }}
                 onDragEnd={endDrag}
-                onClick={() => { props.onOpenCard(item.cardId) }}
+                title={t('card.clickHint')}
+                onClick={() => {
+                  if (props.onSelectCard !== undefined) props.onSelectCard(item.cardId)
+                  else props.onOpenCard(item.cardId)
+                }}
+                onDoubleClick={(event) => {
+                  event.stopPropagation()
+                  props.onOpenCard(item.cardId)
+                }}
                 onContextMenu={(event) => {
                   event.preventDefault()
                   event.stopPropagation()

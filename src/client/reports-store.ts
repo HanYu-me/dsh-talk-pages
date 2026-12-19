@@ -252,13 +252,16 @@ export const reportsStore = {
 
 // ---- UI state (drawer & unread panel) -----------------------------------
 
+export type UnreadScope = 'page' | 'all'
+
 export interface ReportsUiState {
   readonly drawerSessionId: string | null
   readonly highlightPath: string | null
   readonly unreadOpen: boolean
+  readonly unreadScope: UnreadScope
 }
 
-let uiState: ReportsUiState = { drawerSessionId: null, highlightPath: null, unreadOpen: false }
+let uiState: ReportsUiState = { drawerSessionId: null, highlightPath: null, unreadOpen: false, unreadScope: 'page' }
 const uiListeners = new Set<Listener>()
 
 function setUiState(patch: Partial<ReportsUiState>): void {
@@ -292,6 +295,10 @@ export const reportsUi = {
   setUnreadOpen(open: boolean): void {
     if (uiState.unreadOpen === open) return
     setUiState({ unreadOpen: open, ...(open ? { drawerSessionId: null, highlightPath: null } : {}) })
+  },
+  setUnreadScope(scope: UnreadScope): void {
+    if (uiState.unreadScope === scope) return
+    setUiState({ unreadScope: scope })
   },
   toggleUnread(): void {
     this.setUnreadOpen(!uiState.unreadOpen)

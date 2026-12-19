@@ -1384,7 +1384,7 @@
   left: 50%;
   bottom: 28px;
   transform: translateX(-50%);
-  z-index: 8;
+  z-index: 65;
   max-width: 70%;
   padding: 7px 16px;
   border: 1px solid var(--dsw-alias-border-l1);
@@ -2750,7 +2750,7 @@
   color: var(--dsw-alias-label-primary, #1f2329);
   border-left: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
   box-shadow: -8px 0 32px rgba(0, 0, 0, 0.14);
-  z-index: 40;
+  z-index: 50;
 }
 :global(body[data-ds-dark-theme]) .reportDrawer,
 :global(body[data-ds-dark-theme]) .reportUnreadPanel {
@@ -2759,12 +2759,51 @@
 
 .reportDrawerHead {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-layer-1);
   flex: none;
+}
+.reportDrawerHeadTop {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.reportDrawerHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.reportScopeToggle {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  gap: 2px;
+}
+.reportScopeBtn {
+  font: inherit;
+  font-size: calc(11.5px + var(--tm-font-step, 0px));
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.reportScopeBtn:hover {
+  color: var(--dsw-alias-label-primary);
+}
+.reportScopeBtnOn {
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
 }
 .reportDrawerTitleWrap {
   flex: 1;

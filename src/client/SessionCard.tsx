@@ -132,6 +132,7 @@ export function SessionCardNode(props: NodeProps<SessionCardNodeType>): React.JS
       }}
       style={data.onPick !== undefined ? { cursor: 'pointer' } : undefined}
       data-talkmap-session={data.sessionId}
+      title={data.ghost ? undefined : t('card.clickHint')}
       {...(data.highlighted === true ? { 'data-talkmap-highlighted': '1' } : {})}
     >
       {/* The conversation the map was opened from, marked like a reticle: four

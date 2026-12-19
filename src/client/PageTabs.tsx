@@ -17,7 +17,7 @@ import { canvas } from './canvas-store.ts'
 import { canvasActions } from './canvas-actions.ts'
 import { ConversationPicker } from './ConversationPicker.tsx'
 import { activeLocale, subscribeLocale, t } from './i18n.ts'
-import { buildPages, resolveActivePage, sessionPageIndex } from './pages.ts'
+import { buildPages, pageOfCard, resolveActivePage, sessionPageIndex } from './pages.ts'
 import { reportsStore, reportsUi } from './reports-store.ts'
 import styles from './talk-pages.module.css'
 
@@ -47,12 +47,22 @@ export function PageTabs(props: RootSlotStandardProps): React.JSX.Element {
   const reportsSnap = useSyncExternalStore(reportsStore.subscribe, reportsStore.getSnapshot)
   const reportsUiState = useSyncExternalStore(reportsUi.subscribe, reportsUi.getSnapshot)
   const unreadCount = useMemo(() => {
+    const scope = reportsUiState.unreadScope
+    const pageSessions = scope === 'page'
+      ? new Set(
+          Object.values(canvasState.cards)
+            .filter(card => pageOfCard(card, boxes, sessionPage) === activePage)
+            .map(card => card.sessionId),
+        )
+      : null
     let n = 0
     for (const { entry } of reportsStore.allEntries()) {
-      if (entry.countsForUnread && (entry.status === 'unread' || entry.status === 'updated')) n += 1
+      if (!entry.countsForUnread || (entry.status !== 'unread' && entry.status !== 'updated')) continue
+      if (pageSessions !== null && !pageSessions.has(entry.owner.sessionId)) continue
+      n += 1
     }
     return n
-  }, [reportsSnap.version])
+  }, [reportsSnap.version, reportsUiState.unreadScope, canvasState.cards, boxes, sessionPage, activePage])
 
   return (
     <div className={styles['pageTabs']} role="tablist" aria-label={t('page.tabs')} data-talkmap-pages="">

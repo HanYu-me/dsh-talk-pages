@@ -98,11 +98,31 @@ export function normalizeExcludeRule(rule: string): string {
 }
 
 /**
+ * True when any path segment (directory or file name) starts with `.` or `_`,
+ * checked relative to `containingRoot` when provided and containing `absPath`,
+ * otherwise against the full absolute path.
+ */
+export function hasHiddenOrDraftSegment(absPath: string, containingRoot?: string): boolean {
+  const normPath = normalizePath(absPath)
+  let target = normPath
+  if (containingRoot !== undefined && isInsideRoot(normPath, containingRoot)) {
+    target = path.relative(normalizePath(containingRoot), normPath)
+  }
+  if (target === '') return false
+  const segments = target.split(/[\\/]+/).filter(Boolean)
+  for (const seg of segments) {
+    if (seg.startsWith('.') || seg.startsWith('_')) return true
+  }
+  return false
+}
+
+/**
  * Ignored paths (never tracked from watcher, writes, or shell commands;
  * presented files are still tracked): any path segment (directory or file name)
  * starting with `.` or `_`, or equal to `node_modules` or `__pycache__`.
  */
 export function isIgnoredPath(absPath: string, root?: string): boolean {
+  if (hasHiddenOrDraftSegment(absPath, root)) return true
   const normPath = normalizePath(absPath)
   let target = normPath
   if (root !== undefined && isInsideRoot(normPath, root)) {
@@ -111,7 +131,6 @@ export function isIgnoredPath(absPath: string, root?: string): boolean {
   if (target === '') return false
   const segments = target.split(/[\\/]+/).filter(Boolean)
   for (const seg of segments) {
-    if (seg.startsWith('.') || seg.startsWith('_')) return true
     if (seg === 'node_modules' || seg === '__pycache__') return true
   }
   return false

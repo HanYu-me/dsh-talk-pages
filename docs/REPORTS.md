@@ -181,8 +181,8 @@ interface ReportEntry {
   markedAt?: number
   note?: string
   changedSections?: string[]   // only when status === 'updated'
-  excludedBy?: string          // matching exclude rule
-  countsForUnread: boolean     // kind === 'report' && (presented || ext in .html/.htm/.pdf/.docx/.pptx) && !excludedBy && !missing && !candidate
+  excludedBy?: string          // matching exclude rule (local, or "<rule> (<root>)" when matched in another registered root)
+  countsForUnread: boolean     // kind === 'report' && (presented || ext in .html/.htm/.pdf/.docx/.pptx) && !hasHiddenOrDraftSegment && !excludedBy && !missing && !candidate
   candidate?: boolean
   missing?: { since: number; candidates: string[] }
   movedFrom?: string
@@ -192,7 +192,13 @@ interface ReportEntry {
 
 `bySession` keys are card session ids; `unread` counts `status === 'unread'`
 and `updated` counts `status === 'updated'`, both only where
-`countsForUnread`.
+`countsForUnread`. Exclude rules follow the file's location: if an entry's
+absolute path lies inside another registered workspace root, that root's
+exclude rules are also applied (read-only if its bucket is not open), with
+`excludedBy` naming both the rule and that root. Any path with a segment
+starting with `_` or `.` (relative to the containing registered root, or the
+full absolute path when outside all roots) is still listed but never counts
+for unread, even when presented.
 
 ### Mutations (`POST`, each answers `{ ok: true, entry?: ReportEntry }` or `{ error }`)
 

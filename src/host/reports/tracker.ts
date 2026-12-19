@@ -21,6 +21,7 @@ import {
   classifyKind,
   findWorkspaceRoot,
   fromStateKey,
+  hasHiddenOrDraftSegment,
   isIgnoredPath,
   isInsideRoot,
   isPrimaryReportExt,
@@ -195,6 +196,7 @@ export class ReportsTracker {
   private readonly cardSessionsByCanonical = new Map<string, string>()
   private readonly openShellCalls = new Map<string, TrackedShellCall>()
   private readonly recentShellCalls: TrackedShellCall[] = []
+  private readonly externalExcludeCache = new Map<string, { mtimeMs: number; rules: string[] }>()
   private sessionLogIndex: Map<string, string> | undefined
   private registeredRoots: string[] = []
   private cursors: ReportsCursorMap = {}
@@ -1160,9 +1162,69 @@ export class ReportsTracker {
     }
   }
 
-  private buildEntry(bucket: WorkspaceBucket, key: string, record: FileRecord): ReportEntry {
+  private async getExcludeRulesForRoot(root: string): Promise<string[]> {
+    const normRoot = normalizePath(root)
+    const openBucket = this.buckets.get(normRoot)
+    if (openBucket !== undefined && openBucket.loaded && openBucket.watcher !== undefined) {
+      return openBucket.state.excludeRules
+    }
+    const stateFilePath = this.options.stateFilePathForRoot?.(normRoot) ?? defaultStateFilePath(normRoot)
+    let mtimeMs = -1
+    try {
+      const info = await stat(stateFilePath)
+      mtimeMs = Math.round(info.mtimeMs)
+    } catch {
+      this.externalExcludeCache.delete(normRoot)
+      return []
+    }
+    const cached = this.externalExcludeCache.get(normRoot)
+    if (cached !== undefined && cached.mtimeMs === mtimeMs) return cached.rules
+    const loaded = await loadStateFile(stateFilePath)
+    this.externalExcludeCache.set(normRoot, { mtimeMs, rules: loaded.excludeRules })
+    return loaded.excludeRules
+  }
+
+  private async resolveExcludedBy(
+    bucket: WorkspaceBucket,
+    absPath: string,
+    rel: string | null,
+    otherRoots: readonly string[],
+  ): Promise<string | undefined> {
+    const localMatch = matchExcludeRule(rel, bucket.state.excludeRules)
+    if (localMatch !== undefined) return localMatch
+    const containingRoot = findWorkspaceRoot(absPath, otherRoots)
+    if (containingRoot === undefined || containingRoot === bucket.root) return undefined
+    const otherRel = toStateKey(absPath, containingRoot).rel
+    const otherRules = await this.getExcludeRulesForRoot(containingRoot)
+    const otherMatch = matchExcludeRule(otherRel, otherRules)
+    if (otherMatch !== undefined) {
+      return `${otherMatch} (${path.basename(containingRoot)})`
+    }
+    return undefined
+  }
+
+  private async buildEntryAsync(
+    bucket: WorkspaceBucket,
+    key: string,
+    record: FileRecord,
+    activeRoots?: readonly string[],
+  ): Promise<ReportEntry> {
     const { absPath, rel } = fromStateKey(key, bucket.root)
-    const excludedBy = matchExcludeRule(rel, bucket.state.excludeRules)
+    const roots = activeRoots ?? this.getActiveRoots()
+    const excludedBy = await this.resolveExcludedBy(bucket, absPath, rel, roots)
+    const containingRoot = findWorkspaceRoot(absPath, roots)
+      ?? (isInsideRoot(absPath, bucket.root) ? bucket.root : undefined)
+    const hiddenOrDraft = hasHiddenOrDraftSegment(absPath, containingRoot)
+    return this.formatEntry(absPath, rel, record, excludedBy, hiddenOrDraft)
+  }
+
+  private formatEntry(
+    absPath: string,
+    rel: string | null,
+    record: FileRecord,
+    excludedBy: string | undefined,
+    hiddenOrDraft: boolean,
+  ): ReportEntry {
     const mark = record.mark
     let status: ReportEntry['status'] = 'unread'
     let changedSections: string[] | undefined
@@ -1186,6 +1248,7 @@ export class ReportsTracker {
       || record.touchedBy.some(t => t.how === 'presented')
     const countsForUnread = record.kind === 'report'
       && (wasPresented || isPrimaryReportExt(absPath))
+      && !hiddenOrDraft
       && excludedBy === undefined
       && !isMissing
       && !isCandidate
@@ -1222,6 +1285,7 @@ export class ReportsTracker {
     const allowedRoot = this.getAllowedRoot(rawRoot)
     if (allowedRoot === null) return null
     const bucket = await this.ensureBucket(allowedRoot)
+    const activeRoots = this.getActiveRoots()
 
     const files: ReportEntry[] = []
     const bySession: Record<string, SessionReportCounts> = {}
@@ -1230,7 +1294,7 @@ export class ReportsTracker {
     }
 
     for (const [key, record] of Object.entries(bucket.state.files)) {
-      const entry = this.buildEntry(bucket, key, record)
+      const entry = await this.buildEntryAsync(bucket, key, record, activeRoots)
       files.push(entry)
       const ownerId = entry.owner.sessionId
       if (bySession[ownerId] === undefined) {
@@ -1293,7 +1357,7 @@ export class ReportsTracker {
     record.updatedAt = now
     this.scheduleSave(bucket)
     this.notifyChange(bucket)
-    return this.buildEntry(bucket, key, record)
+    return this.buildEntryAsync(bucket, key, record)
   }
 
   async markMany(absPaths: readonly string[], status: MarkStatus): Promise<number> {
@@ -1313,7 +1377,7 @@ export class ReportsTracker {
     record.updatedAt = Date.now()
     this.scheduleSave(bucket)
     this.notifyChange(bucket)
-    return this.buildEntry(bucket, key, record)
+    return this.buildEntryAsync(bucket, key, record)
   }
 
   async setExclude(rawRoot: string, rule: string, on: boolean): Promise<{ ok: true } | { error: string }> {
@@ -1359,7 +1423,7 @@ export class ReportsTracker {
       existing.updatedAt = now
       this.scheduleSave(resolvedBucket)
       this.notifyChange(resolvedBucket)
-      return { entry: this.buildEntry(resolvedBucket, key, existing) }
+      return { entry: await this.buildEntryAsync(resolvedBucket, key, existing) }
     }
 
     const fp = await computeFingerprint(normPath)
@@ -1380,7 +1444,7 @@ export class ReportsTracker {
     resolvedBucket.state.files[key] = record
     this.scheduleSave(resolvedBucket)
     this.notifyChange(resolvedBucket)
-    return { entry: this.buildEntry(resolvedBucket, key, record) }
+    return { entry: await this.buildEntryAsync(resolvedBucket, key, record) }
   }
 
   async dismiss(absPath: string): Promise<{ ok: true } | { error: string }> {
@@ -1422,7 +1486,7 @@ export class ReportsTracker {
     bucket.state.files[newKey] = updated
     this.scheduleSave(bucket)
     this.notifyChange(bucket)
-    return { entry: this.buildEntry(bucket, newKey, updated) }
+    return { entry: await this.buildEntryAsync(bucket, newKey, updated) }
   }
 
   async rescan(opts: { root?: string; sessionId?: string }): Promise<{ ok: true } | { error: string }> {
@@ -1451,7 +1515,7 @@ export class ReportsTracker {
     const { bucket, key, record } = found
     const target = fromStateKey(key, bucket.root).absPath
     await this.opener(target, reveal)
-    const current = this.buildEntry(bucket, key, record)
+    const current = await this.buildEntryAsync(bucket, key, record)
     if (current.status === 'unread') {
       const marked = await this.mark(target, 'reading')
       return { entry: marked ?? current }

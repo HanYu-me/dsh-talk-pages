@@ -892,6 +892,140 @@ try {
     assert.ok(legacyRes.files.some(f => f.path === fileB), 'seq=2 after legacy cursor must be processed')
     trackerLegacy.dispose()
   })
+
+  await ok('cross-root exclude rules apply read-only from containing root and _/. segments never count for unread even when presented', async () => {
+    const rootA = path.join(BASE, 'root-main')
+    const rootB = path.join(BASE, 'root-sched')
+    mkdirSync(path.join(rootA, 'daily', 'reviews'), { recursive: true })
+    mkdirSync(path.join(rootA, '_process', 'sub'), { recursive: true })
+    mkdirSync(path.join(rootA, '.hidden'), { recursive: true })
+    mkdirSync(path.join(rootA, '.talk-pages'), { recursive: true })
+    mkdirSync(rootB, { recursive: true })
+
+    // Pre-write rootA's exclude rule on disk (rootA's bucket is NOT opened in tracker).
+    writeFileSync(path.join(rootA, '.talk-pages', 'reports.json'), JSON.stringify({
+      version: 1,
+      updatedAt: Date.now(),
+      excludeRules: ['daily/reviews/'],
+      excludeUpdatedAt: Date.now(),
+      files: {},
+    }))
+
+    const crossFile = path.join(rootA, 'daily', 'reviews', '2026-12-18.html')
+    const draftDirPresented = path.join(rootA, '_process', 'sub', 'audit.md')
+    const draftFilePresented = path.join(rootA, '_draft_report.html')
+    const hiddenDirPresented = path.join(rootA, '.hidden', 'note.md')
+    const normalFile = path.join(rootA, 'final_report.html')
+    writeFileSync(crossFile, '<html><body>daily review</body></html>')
+    writeFileSync(draftDirPresented, '# Audit\n')
+    writeFileSync(draftFilePresented, '<html><body>draft</body></html>')
+    writeFileSync(hiddenDirPresented, '# Hidden\n')
+    writeFileSync(normalFile, '<html><body>final</body></html>')
+
+    const cards = new Map([['cb', { boardId: 'b', sessionId: 'session-b1', x: 0, y: 0, createdAt: 1 }]])
+    const tracker = new ReportsTracker({
+      storeReady: Promise.resolve({
+        cards: {
+          get: k => cards.get(k),
+          entries: () => cards.entries(),
+          keys: () => cards.keys(),
+          get size() { return cards.size },
+        },
+      }),
+      sessionQuery: {
+        async listSessions() {
+          return [{ header: { id: 'session-b1', createdAt: 1, cwd: rootB }, live: true, persisted: true }]
+        },
+      },
+      listWorkspacePaths: async () => [rootA, rootB],
+      dshHome: path.join(BASE, 'dsh-xroot'),
+      cursorPath: path.join(BASE, 'xroot-cursors.json'),
+      enableWatcher: false,
+      saveDebounceMs: 0,
+    })
+
+    await tracker.start()
+
+    // Present all files from a session belonging to rootB (while files sit in rootA).
+    await tracker.handleLiveEvent(
+      { id: 'session-b1', cwd: rootB },
+      {
+        type: 'deliverables/presented',
+        seq: 1,
+        time: Date.now(),
+        data: {
+          turn: 1,
+          callId: 'xp1',
+          files: [
+            { path: crossFile, description: 'daily review' },
+            { path: draftDirPresented, description: 'process audit' },
+            { path: draftFilePresented, description: 'draft html' },
+            { path: hiddenDirPresented, description: 'hidden md' },
+            { path: normalFile, description: 'final report' },
+          ],
+        },
+      },
+    )
+
+    const res = await tracker.getReports(rootB)
+    const byPath = new Map(res.files.map(f => [f.path, f]))
+
+    // Cross-root exclude rule applied read-only from rootA.
+    const crossEntry = byPath.get(crossFile)
+    assert.ok(crossEntry, 'cross-root presented file must be listed')
+    assert.ok(crossEntry.excludedBy?.includes('daily/reviews/'), `expected rule in excludedBy, got ${crossEntry.excludedBy}`)
+    assert.ok(crossEntry.excludedBy?.includes('root-main'), `expected root name in excludedBy, got ${crossEntry.excludedBy}`)
+    assert.equal(crossEntry.countsForUnread, false)
+
+    // _ and . segments (relative to containing rootA) never count for unread even when presented.
+    assert.ok(byPath.has(draftDirPresented), 'presented _dir file must stay listed')
+    assert.equal(byPath.get(draftDirPresented).countsForUnread, false)
+    assert.ok(byPath.has(draftFilePresented), 'presented _file must stay listed')
+    assert.equal(byPath.get(draftFilePresented).countsForUnread, false)
+    assert.ok(byPath.has(hiddenDirPresented), 'presented .dir file must stay listed')
+    assert.equal(byPath.get(hiddenDirPresented).countsForUnread, false)
+
+    // Control: normal presented file in rootA still counts for unread.
+    assert.equal(byPath.get(normalFile).excludedBy, undefined)
+    assert.equal(byPath.get(normalFile).countsForUnread, true)
+
+    // Updating rootA's exclude rule on disk invalidates cache via mtimeMs.
+    const normalHtml2 = path.join(rootA, 'daily', 'other.html')
+    writeFileSync(normalHtml2, '<html><body>other</body></html>')
+    await tracker.handleLiveEvent(
+      { id: 'session-b1', cwd: rootB },
+      { type: 'deliverables/presented', seq: 2, time: Date.now(), data: { turn: 1, callId: 'xp2', files: [{ path: normalHtml2 }] } },
+    )
+    const beforeRule = await tracker.getReports(rootB)
+    assert.equal(beforeRule.files.find(f => f.path === normalHtml2).countsForUnread, true)
+
+    await sleep(20)
+    writeFileSync(path.join(rootA, '.talk-pages', 'reports.json'), JSON.stringify({
+      version: 1,
+      updatedAt: Date.now() + 1000,
+      excludeRules: ['daily/reviews/', 'daily/other.html'],
+      excludeUpdatedAt: Date.now() + 1000,
+      files: {},
+    }))
+    const afterRule = await tracker.getReports(rootB)
+    const updatedOther = afterRule.files.find(f => f.path === normalHtml2)
+    assert.equal(updatedOther.countsForUnread, false)
+    assert.ok(updatedOther.excludedBy?.includes('daily/other.html'))
+
+    // File outside ALL registered roots with a leading _ or . segment also never counts for unread.
+    const outsideRootHidden = path.join(BASE, '_scratch', 'outside.html')
+    mkdirSync(path.dirname(outsideRootHidden), { recursive: true })
+    writeFileSync(outsideRootHidden, '<html><body>scratch</body></html>')
+    await tracker.handleLiveEvent(
+      { id: 'session-b1', cwd: rootB },
+      { type: 'deliverables/presented', seq: 3, time: Date.now(), data: { turn: 1, callId: 'xp3', files: [{ path: outsideRootHidden }] } },
+    )
+    const afterOutside = await tracker.getReports(rootB)
+    assert.ok(afterOutside.files.some(f => f.path === outsideRootHidden))
+    assert.equal(afterOutside.files.find(f => f.path === outsideRootHidden).countsForUnread, false)
+
+    tracker.dispose()
+  })
 } finally {
   for (const dispose of disposers) dispose()
   rmSync(BASE, { recursive: true, force: true })

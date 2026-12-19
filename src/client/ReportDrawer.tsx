@@ -23,6 +23,7 @@ import { canvasActions } from './canvas-actions.ts'
 import { digestIsEmpty } from './digest-text.ts'
 import { activeLocale, subscribeLocale, t } from './i18n.ts'
 import { mapUi, sessionTitle } from './map-state.ts'
+import { MenuIcon } from './MenuIcons.tsx'
 import styles from './talk-pages.module.css'
 
 export interface ReportDrawerProps {
@@ -49,7 +50,7 @@ interface MoreMenuRequest {
   onOpenNote: () => void
 }
 
-/** 📌 toggle at the end of a row's title line; pinning never changes the read state. */
+/** Pin toggle at the end of a row's title line; pinning never changes the read state. */
 function PinButton(props: {
   entry: ReportEntry
   root: string
@@ -72,7 +73,7 @@ function PinButton(props: {
         void props.onRun(() => reportsStore.pin(props.entry.path, !pinned, props.root))
       }}
     >
-      📌
+      <MenuIcon name="pin" />
     </button>
   )
 }
@@ -797,7 +798,7 @@ export function ReportDrawer(props: ReportDrawerProps): React.JSX.Element {
           ? (
               <section className={styles['reportSection']} data-talkmap-report-section="pinned">
                 <div className={styles['reportSectionHead']}>
-                  <span>📌 {t('report.section.pinned')}</span>
+                  <span>{t('report.section.pinned')}</span>
                   <span className={styles['reportSectionCount']}>{categorized.pinned.length}</span>
                 </div>
                 <FamilyList

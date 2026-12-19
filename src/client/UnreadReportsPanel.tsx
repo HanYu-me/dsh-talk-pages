@@ -1,6 +1,6 @@
 /**
  * The page-level report panels: "待读 N" (every `countsForUnread` file whose
- * status is `unread` or `updated`) and "📌 置顶 N" (every pinned file, newest
+ * status is `unread` or `updated`) and "置顶 N" (every pinned file, newest
  * pin first), grouped by box title (`card.boxId` → box title, else 未分组)
  * then by conversation. Clicking a conversation highlights its card; clicking
  * a file highlights its card and opens the report drawer at that file.
@@ -13,6 +13,7 @@ import { formatMonthDay, statusMeta } from './report-actions.ts'
 import { pageOfCard } from './pages.ts'
 import { activeLocale, subscribeLocale, t } from './i18n.ts'
 import { mapUi } from './map-state.ts'
+import { MenuIcon } from './MenuIcons.tsx'
 import styles from './talk-pages.module.css'
 
 export interface UnreadReportsPanelProps {
@@ -264,7 +265,7 @@ export function UnreadReportsPanel(props: UnreadReportsPanelProps): React.JSX.El
                                   void reportsStore.pin(file.path, false).finally(() => { setBusyPath(null) })
                                 }}
                               >
-                                📌
+                                <MenuIcon name="pin" />
                               </button>
                             </div>
                           )

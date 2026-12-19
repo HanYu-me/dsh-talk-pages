@@ -464,7 +464,7 @@ try {
   check('SSE reports event refreshes unread count (ws-daily = 3)',
     (await page.locator('[data-talkmap-unread-btn]').getAttribute('data-talkmap-unread-count')) === '3')
 
-  // 12. Pin: 📌 in a drawer row moves the file to the 置顶 section, shows on the
+  // 12. Pin: the pin toggle in a drawer row moves the file to the 置顶 section, shows on the
   // card badge and the toolbar, lists it in the pinned panel, and unpins there.
   const pinTarget = '[data-talkmap-report-row$="光伏产业链专题.html"]'
   if (!(await page.locator('[data-talkmap-report-drawer="s1"]').isVisible())) {
@@ -478,7 +478,7 @@ try {
     window.__harness.posts.find(p => p.path.includes('/talk-pages/reports/pin') && p.body?.pinned === true))
   const inPinnedSection = await page.locator(`[data-talkmap-report-section="pinned"] ${pinTarget}`).count()
   const inReportsSection = await page.locator(`[data-talkmap-report-section="reports"] ${pinTarget}`).count()
-  check('📌 in a drawer row pins the file into a 置顶 section at the top (not repeated below)',
+  check('pin toggle in a drawer row pins the file into a 置顶 section at the top (not repeated below)',
     pinPost !== undefined && inPinnedSection === 1 && inReportsSection === 0
       && (await page.locator(`${pinTarget} [data-talkmap-report-pin="on"]`).count()) === 1,
     `post=${pinPost !== undefined}, pinnedSection=${inPinnedSection}, reportsSection=${inReportsSection}`)
@@ -487,12 +487,14 @@ try {
       && pinnedBefore === '0'
       && (await page.locator('[data-talkmap-pinned-btn]').getAttribute('data-talkmap-pinned-count')) === '1',
     `before=${pinnedBefore}`)
+  await setTheme(true)
+  await page.screenshot({ path: path.join(SHOTS, 'reports-pinned-drawer-dark.png') })
   await setTheme(false)
   await page.screenshot({ path: path.join(SHOTS, 'reports-pinned-drawer-light.png') })
 
   await mouseClick(page.locator('[data-talkmap-pinned-btn]'))
   await wait(300)
-  check('📌 置顶 button opens the pinned panel (and closes the drawer)',
+  check('置顶 N button opens the pinned panel (and closes the drawer)',
     await page.locator('[data-talkmap-pinned-panel]').isVisible()
       && (await page.locator('[data-talkmap-pinned-file$="光伏产业链专题.html"]').count()) === 1
       && (await page.locator('[data-talkmap-report-drawer]').count()) === 0)

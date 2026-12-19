@@ -2730,32 +2730,45 @@
   font-weight: 600;
 }
 
-/* 📌 toggle at the end of a report row's title line (and in the pinned panel). */
+/* Pin toggle at the end of a report row's title line (and in the pinned panel):
+ * the context menu's pin glyph, muted until hovered, accent-coloured when on. */
 .reportPinBtn {
   flex: none;
   margin-left: auto;
-  width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
   height: 22px;
   padding: 0;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 6px;
   background: transparent;
-  font-size: calc(12px + var(--tm-font-step, 0px));
-  line-height: 1;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
   cursor: pointer;
-  opacity: 0.35;
-  filter: grayscale(1);
-  transition: opacity 120ms ease, background 120ms ease;
+  opacity: 0.55;
+  transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
+}
+.reportPinBtn .menuIcon {
+  color: inherit;
+}
+.reportRow:hover .reportPinBtn,
+.reportPinBtn:hover,
+.reportPinBtn:focus-visible {
+  opacity: 1;
 }
 .reportPinBtn:hover {
-  opacity: 0.85;
   background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
 }
-.reportPinBtnOn {
+.reportPinBtnOn,
+.reportPinBtnOn:hover {
   opacity: 1;
-  filter: none;
-  border-color: rgba(239, 68, 68, 0.35);
-  background: rgba(239, 68, 68, 0.08);
+  color: #2563eb;
+}
+:global(body[data-ds-dark-theme]) .reportPinBtnOn,
+:global(body[data-ds-dark-theme]) .reportPinBtnOn:hover {
+  color: #8cc2ff;
 }
 .reportPinBtn:disabled {
   cursor: default;

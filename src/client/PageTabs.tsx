@@ -18,6 +18,7 @@ import { canvasActions } from './canvas-actions.ts'
 import { ConversationPicker } from './ConversationPicker.tsx'
 import { activeLocale, subscribeLocale, t } from './i18n.ts'
 import { buildPages, resolveActivePage, sessionPageIndex } from './pages.ts'
+import { reportsStore, reportsUi } from './reports-store.ts'
 import styles from './talk-pages.module.css'
 
 export function PageTabs(props: RootSlotStandardProps): React.JSX.Element {
@@ -43,6 +44,15 @@ export function PageTabs(props: RootSlotStandardProps): React.JSX.Element {
   const activePage = resolveActivePage(canvasState.global, pages)
   const snap = canvasState.global?.snap !== false
   const [picking, setPicking] = useState(false)
+  const reportsSnap = useSyncExternalStore(reportsStore.subscribe, reportsStore.getSnapshot)
+  const reportsUiState = useSyncExternalStore(reportsUi.subscribe, reportsUi.getSnapshot)
+  const unreadCount = useMemo(() => {
+    let n = 0
+    for (const { entry } of reportsStore.allEntries()) {
+      if (entry.countsForUnread && (entry.status === 'unread' || entry.status === 'updated')) n += 1
+    }
+    return n
+  }, [reportsSnap.version])
 
   return (
     <div className={styles['pageTabs']} role="tablist" aria-label={t('page.tabs')} data-talkmap-pages="">
@@ -68,6 +78,17 @@ export function PageTabs(props: RootSlotStandardProps): React.JSX.Element {
         })}
       </div>
       <span className={styles['pageTabsSpace']} />
+      <button
+        type="button"
+        className={`${styles['pageAction']}${reportsUiState.unreadOpen ? ` ${styles['pageActionOn']}` : ''}${unreadCount > 0 ? ` ${styles['reportUnreadBtnActive']}` : ''}`}
+        aria-pressed={reportsUiState.unreadOpen}
+        title={t('report.unreadPanelTitle')}
+        data-talkmap-unread-btn=""
+        data-talkmap-unread-count={unreadCount}
+        onClick={() => { reportsUi.toggleUnread() }}
+      >
+        {t('report.unreadBtn', { n: String(unreadCount) })}
+      </button>
       <button
         type="button"
         className={styles['pageAction']}

@@ -9,6 +9,8 @@ import { mapUi } from './map-state.ts'
 import { t } from './i18n.ts'
 import { relativeTime, LAMP_CHIP } from './SessionCard.tsx'
 import type { CardGlow } from './SessionCard.tsx'
+import { ReportBadge } from './ReportBadge.tsx'
+import type { ReportsSessionSummary } from './reports-types.ts'
 import { drawerState } from './drawer-state.ts'
 import { loadSearch, saveSearch } from './search-store.ts'
 import { SearchResults } from './SearchResults.tsx'
@@ -95,6 +97,8 @@ export interface StackEntry {
   interrupted?: boolean
   /** Pinned in the sidebar. */
   pinned?: boolean
+  /** Summary of tracked report files owned by this session. */
+  reports?: ReportsSessionSummary
   /** Connections to other cards of the same folder (injection direction). */
   links?: { toCardId: string; title: string; kind: string; outgoing: boolean }[]
 }
@@ -833,6 +837,7 @@ export function StackDrawer(props: StackDrawerProps): React.JSX.Element {
                           {t(LAMP_CHIP[item.glow].key)}
                         </span>
                       )}
+                  <ReportBadge sessionId={item.sessionId} summary={item.reports} />
                 </div>
               </button>
             )

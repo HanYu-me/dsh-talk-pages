@@ -12,6 +12,8 @@
  */
 import type {
   DigestHostServices,
+  DomainChanged,
+  ReportsHostServices,
   SessionEventLite,
   SessionQueryService,
   SessionRecordLite,
@@ -21,9 +23,13 @@ import type {
 import { textOfBlocks } from './host/digest/extract.ts'
 import { DigestPipeline, DIGEST_DEFAULTS } from './host/digest/pipeline.ts'
 import { startAgentApi } from './host/agent-api.ts'
+import { ReportsTracker } from './host/reports/tracker.ts'
 import { mountTalkMapRoutes, type TalkMapRuntime } from './host/routes.ts'
 import { Spawner } from './host/spawn.ts'
 import { openTalkMapStore, DOMAIN_NAME, type Digest, type TalkMapStore } from './host/store.ts'
+
+export { ReportsTracker } from './host/reports/tracker.ts'
+export { handleReportsRoute } from './host/reports/routes.ts'
 
 export const name = 'dsh-talk-pages'
 
@@ -402,5 +408,77 @@ export function apply(ctx: OuterContext): void {
         if (runtime.spawner === spawner) delete runtime.spawner
       }
     }, 'dsh-talk-pages: spawner')
+  })
+
+  // Layer 4: reports tracker (needs sessionQuery + workspaceRegistry).
+  ctx.inject(['sessionQuery', 'workspaceRegistry'], (injected: unknown) => {
+    const services = injected as ReportsHostServices
+    services.effect(() => {
+      const tracker = new ReportsTracker({
+        storeReady,
+        sessionQuery: services.sessionQuery,
+        listWorkspacePaths: async () => {
+          const registry = services.workspaceRegistry
+          const raw = typeof registry.list === 'function'
+            ? await registry.list()
+            : typeof registry.listWorkspaces === 'function'
+              ? await registry.listWorkspaces()
+              : []
+          return raw
+            .map(item => item?.path ?? item?.root ?? item?.cwd ?? '')
+            .filter((p): p is string => typeof p === 'string' && p !== '')
+        },
+        onChange: (root) => { runtime.notifyReportsChanged?.(root) },
+        log: (message) => { services.logger?.info?.(message) },
+        warn: (message) => { services.logger?.warn(message) },
+      })
+      runtime.reports = tracker
+      void tracker.start()
+
+      const offCardChanges = services.on('domain/changed', (...args: unknown[]) => {
+        const change = args[0] as DomainChanged | undefined
+        if (change?.domain !== DOMAIN_NAME || change.table !== 'cards') return
+        if (change.operation === 'put') {
+          const card = change.value as { sessionId?: unknown } | undefined
+          if (typeof card?.sessionId === 'string' && card.sessionId !== '') {
+            void tracker.handleCardAdded(card.sessionId).catch((error) => {
+              services.logger?.warn(`[dsh-talk-pages] reports card catch-up failed: ${String(error)}`)
+            })
+          }
+        } else {
+          void tracker.refreshIndex().catch(() => undefined)
+        }
+      })
+
+      const offSessionEvent = services.on('session/event', (...args: unknown[]) => {
+        const session = args[0] as { header?: { id?: unknown; cwd?: unknown; parentSession?: unknown } } | undefined
+        const event = args[1] as SessionEventLite | undefined
+        const header = session?.header
+        if (typeof header?.id !== 'string' || header.id === '' || event === undefined) return
+        if (typeof event.type !== 'string' || typeof event.seq !== 'number') return
+        void tracker.handleLiveEvent(
+          {
+            id: header.id,
+            ...(typeof header.cwd === 'string' ? { cwd: header.cwd } : {}),
+            ...(typeof header.parentSession === 'string' ? { parentSession: header.parentSession } : {}),
+          },
+          {
+            type: event.type,
+            seq: event.seq,
+            time: typeof event.time === 'number' ? event.time : Date.now(),
+            data: event.data,
+          },
+        ).catch((error) => {
+          services.logger?.warn(`[dsh-talk-pages] reports live event failed: ${String(error)}`)
+        })
+      })
+
+      return () => {
+        offCardChanges()
+        offSessionEvent()
+        tracker.dispose()
+        if (runtime.reports === tracker) delete runtime.reports
+      }
+    }, 'dsh-talk-pages: reports tracker')
   })
 }

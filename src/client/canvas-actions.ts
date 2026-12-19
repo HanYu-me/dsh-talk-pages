@@ -15,9 +15,27 @@ export const canvasActions = {
   createBox(): void {
     createBoxAction?.()
   },
+  /** Set by MapCanvas on mount, cleared on unmount. */
+  setFocusCard(action: ((cardId: string) => void) | undefined): void {
+    focusCardAction = action
+  },
+  /** Highlight a card (switching to its page if needed). */
+  focusCard(cardId: string): void {
+    focusCardAction?.(cardId)
+  },
+  /** Set by MapOverlay on mount, cleared on unmount. */
+  setToast(action: ((message: string) => void) | undefined): void {
+    toastAction = action
+  },
+  /** Show a transient toast inside the map panel. */
+  toast(message: string): void {
+    toastAction?.(message)
+  },
   available(): boolean {
     return createBoxAction !== undefined
   },
 }
 
 let createBoxAction: (() => void) | undefined
+let focusCardAction: ((cardId: string) => void) | undefined
+let toastAction: ((message: string) => void) | undefined

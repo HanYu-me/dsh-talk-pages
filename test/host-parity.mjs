@@ -40,8 +40,21 @@ function sorted(values) {
   return [...values].sort()
 }
 
-function assertSameSet(label, actual, expected) {
-  const onlyActual = sorted(actual).filter(value => !expected.has(value))
+const ALLOWED_EXTRA_ROUTES = new Set([
+  'GET /talk-pages/reports',
+  'POST /talk-pages/reports/mark',
+  'POST /talk-pages/reports/note',
+  'POST /talk-pages/reports/exclude',
+  'POST /talk-pages/reports/assign',
+  'POST /talk-pages/reports/dismiss',
+  'POST /talk-pages/reports/relink',
+  'POST /talk-pages/reports/rescan',
+  'POST /talk-pages/reports/open',
+])
+const ALLOWED_EXTRA_RUNTIME = new Set(['reports', 'notifyReportsChanged'])
+
+function assertSameOrAllowed(label, actual, expected, allowedExtra) {
+  const onlyActual = sorted(actual).filter(value => !expected.has(value) && !allowedExtra.has(value))
   const onlyExpected = sorted(expected).filter(value => !actual.has(value))
   assert.deepEqual(
     { missing: onlyExpected, extra: onlyActual },
@@ -63,8 +76,7 @@ assert.ok(origRoutes.size >= 18, `route extraction is broken: only ${origRoutes.
 assert.ok(origRoutes.has('POST /talk-pages/digest/ensure'), 'orig-lib.js lost /talk-pages/digest/ensure — is the fixture the shipped bundle?')
 assert.ok(builtRoutes.has('POST /talk-pages/digest/ensure'), 'the rebuilt host is missing /talk-pages/digest/ensure (the client calls it on push/spawn)')
 
-assertSameSet('the host route table', builtRoutes, origRoutes)
-assert.deepEqual(sorted(builtRoutes), sorted(origRoutes), 'route table parity')
+assertSameOrAllowed('the host route table', builtRoutes, origRoutes, ALLOWED_EXTRA_ROUTES)
 
 // ---- 2. runtime capabilities ---------------------------------------------
 const origRuntime = runtimeAssignments(orig)
@@ -74,7 +86,7 @@ assert.deepEqual(sorted(origRuntime), [
   'autoPushSessions', 'digest', 'modelDefault', 'presetDefault',
   'search', 'searchContext', 'searchSession', 'sessionQuery', 'spawner',
 ], 'orig-lib.js runtime set changed — the fixture is not the shipped host anymore')
-assertSameSet('the runtime capability set', builtRuntime, origRuntime)
+assertSameOrAllowed('the runtime capability set', builtRuntime, origRuntime, ALLOWED_EXTRA_RUNTIME)
 
 // ---- 3. every route the client calls is served (by BOTH hosts) -----------
 // "If a client call exists for a route that orig-lib.js also lacks, report it
@@ -101,9 +113,10 @@ const hostPaths = routes => new Set([...routes].map(route => route.slice(route.i
 const origHostPaths = hostPaths(origRoutes)
 const builtHostPaths = hostPaths(builtRoutes)
 
+const allowedExtraPaths = hostPaths(ALLOWED_EXTRA_ROUTES)
 const unserved = sorted(clientPaths).filter(clientPath => !builtHostPaths.has(clientPath))
 assert.deepEqual(unserved, [], `the client calls routes the rebuilt host does not serve: ${JSON.stringify(unserved)}`)
-const invented = sorted(clientPaths).filter(clientPath => !origHostPaths.has(clientPath))
+const invented = sorted(clientPaths).filter(clientPath => !origHostPaths.has(clientPath) && !allowedExtraPaths.has(clientPath))
 assert.deepEqual(invented, [], `the client calls routes the SHIPPED host never had (report, do not invent): ${JSON.stringify(invented)}`)
 
 console.log(

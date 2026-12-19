@@ -63,12 +63,12 @@ var require_use_sync_external_store_shim_production = __commonJS({
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is;
-    var useState10 = React.useState;
-    var useEffect12 = React.useEffect;
+    var useState12 = React.useState;
+    var useEffect14 = React.useEffect;
     var useLayoutEffect3 = React.useLayoutEffect;
     var useDebugValue2 = React.useDebugValue;
     function useSyncExternalStore$2(subscribe3, getSnapshot2) {
-      var value2 = getSnapshot2(), _useState = useState10({ inst: { value: value2, getSnapshot: getSnapshot2 } }), inst = _useState[0].inst, forceUpdate = _useState[1];
+      var value2 = getSnapshot2(), _useState = useState12({ inst: { value: value2, getSnapshot: getSnapshot2 } }), inst = _useState[0].inst, forceUpdate = _useState[1];
       useLayoutEffect3(
         function() {
           inst.value = value2;
@@ -77,7 +77,7 @@ var require_use_sync_external_store_shim_production = __commonJS({
         },
         [subscribe3, value2, getSnapshot2]
       );
-      useEffect12(
+      useEffect14(
         function() {
           checkIfSnapshotChanged(inst) && forceUpdate({ inst });
           return subscribe3(function() {
@@ -129,18 +129,18 @@ var require_with_selector_production = __commonJS({
       return x === y && (0 !== x || 1 / x === 1 / y) || x !== x && y !== y;
     }
     var objectIs = "function" === typeof Object.is ? Object.is : is;
-    var useSyncExternalStore7 = shim.useSyncExternalStore;
-    var useRef7 = React.useRef;
-    var useEffect12 = React.useEffect;
-    var useMemo5 = React.useMemo;
+    var useSyncExternalStore10 = shim.useSyncExternalStore;
+    var useRef8 = React.useRef;
+    var useEffect14 = React.useEffect;
+    var useMemo7 = React.useMemo;
     var useDebugValue2 = React.useDebugValue;
     exports.useSyncExternalStoreWithSelector = function(subscribe3, getSnapshot2, getServerSnapshot, selector2, isEqual) {
-      var instRef = useRef7(null);
+      var instRef = useRef8(null);
       if (null === instRef.current) {
         var inst = { hasValue: false, value: null };
         instRef.current = inst;
       } else inst = instRef.current;
-      instRef = useMemo5(
+      instRef = useMemo7(
         function() {
           function memoizedSelector(nextSnapshot) {
             if (!hasMemo) {
@@ -174,8 +174,8 @@ var require_with_selector_production = __commonJS({
         },
         [getSnapshot2, getServerSnapshot, selector2, isEqual]
       );
-      var value2 = useSyncExternalStore7(subscribe3, instRef[0], instRef[1]);
-      useEffect12(
+      var value2 = useSyncExternalStore10(subscribe3, instRef[0], instRef[1]);
+      useEffect14(
         function() {
           inst.hasValue = true;
           inst.value = value2;
@@ -225,6 +225,7 @@ async function requestJson(path, init2) {
     } catch {
     }
     const error = new Error(`${path} → ${response.status} ${detail}`);
+    error.status = response.status;
     if (code !== void 0) error.code = code;
     throw error;
   }
@@ -301,14 +302,53 @@ var talkMapApi = {
   getDefaults() {
     return requestJson("/talk-pages/defaults");
   },
+  /** Fetch tracked report files for one registered workspace root. */
+  getReports(root2) {
+    return requestJson(`/talk-pages/reports?root=${encodeURIComponent(root2)}`);
+  },
+  markReport(path, status) {
+    return postJson("/talk-pages/reports/mark", { path, status });
+  },
+  markReports(paths, status) {
+    return postJson("/talk-pages/reports/mark", { paths: [...paths], status });
+  },
+  noteReport(path, note) {
+    return postJson("/talk-pages/reports/note", { path, note });
+  },
+  excludeReport(root2, rule, on) {
+    return postJson("/talk-pages/reports/exclude", { root: root2, rule, on });
+  },
+  assignReport(path, sessionId) {
+    return postJson("/talk-pages/reports/assign", { path, sessionId });
+  },
+  dismissReport(path) {
+    return postJson("/talk-pages/reports/dismiss", { path });
+  },
+  relinkReport(path, newPath) {
+    return postJson("/talk-pages/reports/relink", { path, newPath });
+  },
+  rescanReports(opts) {
+    return postJson("/talk-pages/reports/rescan", opts);
+  },
+  openReport(path, reveal) {
+    return postJson("/talk-pages/reports/open", reveal === true ? { path, reveal: true } : { path });
+  },
   /**
-   * Subscribe to host-side domain changes (multi-tab sync, digest arrivals).
+   * Subscribe to host-side domain changes (multi-tab sync, digest arrivals,
+   * report updates).
    * @returns disposer closing the EventSource.
    */
-  subscribeChanges(onChange, onReload) {
+  subscribeChanges(onChange, onReload, onReports) {
     const source = new EventSource("/talk-pages/events");
     source.addEventListener("reload", () => {
       onReload?.();
+    });
+    source.addEventListener("reports", (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (typeof data?.root === "string" && data.root !== "") onReports?.(data.root);
+      } catch {
+      }
     });
     source.addEventListener("change", (event) => {
       try {
@@ -556,7 +596,72 @@ var zh = {
   "color.teal": "青",
   "color.blue": "蓝",
   "color.purple": "紫",
-  "color.gray": "灰"
+  "color.gray": "灰",
+  // Reports on the map (docs/REPORTS.md)
+  "menu.reports": "报告…",
+  "report.badge.reports": "报告 {n}",
+  "report.badge.files": "文件 {n}",
+  "report.badge.unread": "未读 {m}",
+  "report.badge.updated": "有更新 {k}",
+  "report.badge.hint": "查看这个对话的报告与产物",
+  "report.drawerTitle": "对话报告",
+  "report.scanning": "扫描中…",
+  "report.rescan": "重新扫描",
+  "report.digestLabel": "对话摘要",
+  "report.section.reports": "报告",
+  "report.section.candidates": "待确认",
+  "report.section.other": "其他文件",
+  "report.section.missing": "找不到的文件",
+  "report.section.excludes": "排除规则",
+  "report.empty.reports": "这个对话还没有报告文件",
+  "report.empty.excludes": "还没有排除规则",
+  "report.empty.unread": "全部已读，没有待读报告",
+  "report.status.unread": "未读",
+  "report.status.reading": "阅读中",
+  "report.status.read": "已读",
+  "report.status.updated": "有更新",
+  "report.tag.excluded": "已排除",
+  "report.tag.outside": "目录外",
+  "report.tag.candidate": "待确认",
+  "report.tag.missing": "缺失",
+  "report.outsidePrefix": "外部：",
+  "report.firstSeen": "首次 {date}",
+  "report.modified": "修改 {date}",
+  "report.changedBy": "{date} 由「{name}」改过",
+  "report.externalChange": "外部改动",
+  "report.movedFrom": "已从 {from} 移动",
+  "report.changedSections": "更新章节：",
+  "report.noteLabel": "备注：",
+  "report.notePlaceholder": "记一句关于这份报告的备注或疑问…",
+  "report.save": "保存",
+  "report.relinkPlaceholder": "输入新的文件路径",
+  "report.relinkConfirm": "确认定位",
+  "report.action.open": "打开",
+  "report.action.reveal": "在 Finder 中显示",
+  "report.action.markRead": "标为读完",
+  "report.action.markUnread": "标为未读",
+  "report.action.markAllRead": "全部标为读完",
+  "report.action.convAllRead": "都读完了",
+  "report.action.more": "更多",
+  "report.action.note": "记一句",
+  "report.action.ask": "问这个对话",
+  "report.action.exclude": "不计入待读",
+  "report.action.excludeFile": "排除此文件",
+  "report.action.excludeFolder": "排除此文件夹",
+  "report.action.unexclude": "恢复计入待读",
+  "report.action.confirmOwner": "确认归属",
+  "report.action.dismiss": "不是它的",
+  "report.action.relink": "重新定位",
+  "report.family.expand": "展开其他 {n} 个历史版本",
+  "report.family.collapse": "收起历史版本",
+  "report.exclude.remove": "移除",
+  "report.unreadBtn": "待读 {n}",
+  "report.unreadPanelTitle": "待读报告",
+  "report.unreadTotal": "共 {n} 份待读或有更新",
+  "report.searchSection": "报告",
+  "report.askDraft": "关于报告《{name}》（{rel}，{time} 版）：请先重新读一遍这份文件，再回答我的问题。",
+  "report.askNoteLine": "我的疑问：{note}",
+  "report.toast.asked": "已放进输入框（也已复制）"
 };
 var en = {
   "map.title": "Talk Map ·v2",
@@ -784,7 +889,72 @@ var en = {
   "color.teal": "Teal",
   "color.blue": "Blue",
   "color.purple": "Purple",
-  "color.gray": "Grey"
+  "color.gray": "Grey",
+  // Reports on the map (docs/REPORTS.md)
+  "menu.reports": "Reports…",
+  "report.badge.reports": "Reports {n}",
+  "report.badge.files": "Files {n}",
+  "report.badge.unread": "unread {m}",
+  "report.badge.updated": "updated {k}",
+  "report.badge.hint": "View reports and files for this conversation",
+  "report.drawerTitle": "Reports",
+  "report.scanning": "scanning…",
+  "report.rescan": "Rescan",
+  "report.digestLabel": "Conversation digest",
+  "report.section.reports": "Reports",
+  "report.section.candidates": "Needs confirmation",
+  "report.section.other": "Other files",
+  "report.section.missing": "Missing files",
+  "report.section.excludes": "Exclude rules",
+  "report.empty.reports": "No report files for this conversation yet",
+  "report.empty.excludes": "No exclude rules yet",
+  "report.empty.unread": "All caught up — no unread reports",
+  "report.status.unread": "Unread",
+  "report.status.reading": "Reading",
+  "report.status.read": "Read",
+  "report.status.updated": "Updated",
+  "report.tag.excluded": "Excluded",
+  "report.tag.outside": "Outside root",
+  "report.tag.candidate": "Candidate",
+  "report.tag.missing": "Missing",
+  "report.outsidePrefix": "Outside: ",
+  "report.firstSeen": "Seen {date}",
+  "report.modified": "Modified {date}",
+  "report.changedBy": "{date} updated by “{name}”",
+  "report.externalChange": "external change",
+  "report.movedFrom": "Moved from {from}",
+  "report.changedSections": "Changed sections: ",
+  "report.noteLabel": "Note: ",
+  "report.notePlaceholder": "Add a short note or question about this report…",
+  "report.save": "Save",
+  "report.relinkPlaceholder": "Enter the new file path",
+  "report.relinkConfirm": "Relink",
+  "report.action.open": "Open",
+  "report.action.reveal": "Show in Finder",
+  "report.action.markRead": "Mark read",
+  "report.action.markUnread": "Mark unread",
+  "report.action.markAllRead": "Mark all read",
+  "report.action.convAllRead": "All read",
+  "report.action.more": "More",
+  "report.action.note": "Add note",
+  "report.action.ask": "Ask conversation",
+  "report.action.exclude": "Exclude from unread",
+  "report.action.excludeFile": "This file",
+  "report.action.excludeFolder": "This folder",
+  "report.action.unexclude": "Include again",
+  "report.action.confirmOwner": "Confirm",
+  "report.action.dismiss": "Not its file",
+  "report.action.relink": "Relink",
+  "report.family.expand": "Show {n} older version(s)",
+  "report.family.collapse": "Hide older versions",
+  "report.exclude.remove": "Remove",
+  "report.unreadBtn": "Unread {n}",
+  "report.unreadPanelTitle": "Unread reports",
+  "report.unreadTotal": "{n} unread or updated",
+  "report.searchSection": "Reports",
+  "report.askDraft": "Regarding report “{name}” ({rel}, {time} version): please re-read this file first, then answer my question.",
+  "report.askNoteLine": "My question: {note}",
+  "report.toast.asked": "Placed in composer (and copied)"
 };
 var preference = "auto";
 var localeListeners = /* @__PURE__ */ new Set();
@@ -813,6 +983,256 @@ function t(key, params) {
   return template.replace(/\{(\w+)\}/g, (match, name2) => params[name2] ?? match);
 }
 
+// src/client/reports-store.ts
+var INVALIDATE_DEBOUNCE_MS = 300;
+var listeners = /* @__PURE__ */ new Set();
+var rootStates = /* @__PURE__ */ new Map();
+var refetchTimers = /* @__PURE__ */ new Map();
+var inFlight = /* @__PURE__ */ new Map();
+var requestSeq = 0;
+var version = 0;
+var snapshot = { byRoot: {}, bySession: {}, rootBySession: {}, version: 0 };
+function rebuildSnapshot() {
+  const byRoot = {};
+  const bySession = {};
+  const rootBySession = {};
+  for (const [root2, entry] of rootStates) {
+    byRoot[root2] = entry;
+    if (entry.data === null) continue;
+    for (const [sessionId, summary] of Object.entries(entry.data.bySession)) {
+      const prev = bySession[sessionId];
+      if (prev === void 0) {
+        bySession[sessionId] = { ...summary };
+        rootBySession[sessionId] = root2;
+      } else {
+        bySession[sessionId] = {
+          total: prev.total + summary.total,
+          reports: prev.reports + summary.reports,
+          unread: prev.unread + summary.unread,
+          updated: prev.updated + summary.updated,
+          candidates: prev.candidates + summary.candidates
+        };
+      }
+    }
+    for (const file of entry.data.files) {
+      if (rootBySession[file.owner.sessionId] === void 0) {
+        rootBySession[file.owner.sessionId] = root2;
+      }
+    }
+  }
+  version += 1;
+  snapshot = { byRoot, bySession, rootBySession, version };
+  for (const listener of listeners) listener();
+}
+function setRootState(root2, next) {
+  rootStates.set(root2, next);
+  rebuildSnapshot();
+}
+async function fetchRoot(root2) {
+  if (root2 === "") return;
+  const seq = ++requestSeq;
+  inFlight.set(root2, seq);
+  const prev = rootStates.get(root2);
+  setRootState(root2, {
+    root: root2,
+    loading: true,
+    ...prev?.data !== void 0 ? { data: prev.data } : { data: null },
+    fetchedAt: prev?.fetchedAt ?? 0
+  });
+  try {
+    const data = await talkMapApi.getReports(root2);
+    if (inFlight.get(root2) !== seq) return;
+    setRootState(root2, { root: root2, loading: false, data, fetchedAt: Date.now() });
+  } catch (error) {
+    if (inFlight.get(root2) !== seq) return;
+    const status = error?.status;
+    if (status === 404) {
+      setRootState(root2, { root: root2, loading: false, data: null, fetchedAt: Date.now() });
+      return;
+    }
+    setRootState(root2, {
+      root: root2,
+      loading: false,
+      error: String(error),
+      data: prev?.data ?? null,
+      fetchedAt: prev?.fetchedAt ?? 0
+    });
+  }
+}
+function findRootForPath(filePath) {
+  for (const [root2, state3] of rootStates) {
+    if (state3.data?.files.some((file) => file.path === filePath)) return root2;
+  }
+  return void 0;
+}
+var reportsStore = {
+  getSnapshot() {
+    return snapshot;
+  },
+  subscribe(listener) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  /** Fetch a root once if it has never been loaded. */
+  ensureRoot(root2) {
+    if (root2 === "") return;
+    const existing = rootStates.get(root2);
+    if (existing !== void 0 && (existing.loading || existing.fetchedAt > 0)) return;
+    void fetchRoot(root2);
+  },
+  ensureRoots(roots) {
+    for (const root2 of roots) this.ensureRoot(root2);
+  },
+  /** Force immediate refetch for a root. */
+  refresh(root2) {
+    const pending = refetchTimers.get(root2);
+    if (pending !== void 0) {
+      clearTimeout(pending);
+      refetchTimers.delete(root2);
+    }
+    return fetchRoot(root2);
+  },
+  /** Debounced refetch (~300ms), called on SSE `reports` events. */
+  invalidate(root2) {
+    if (root2 === "") return;
+    if (!rootStates.has(root2)) return;
+    const prev = refetchTimers.get(root2);
+    if (prev !== void 0) clearTimeout(prev);
+    refetchTimers.set(root2, setTimeout(() => {
+      refetchTimers.delete(root2);
+      void fetchRoot(root2);
+    }, INVALIDATE_DEBOUNCE_MS));
+  },
+  /** Every ReportEntry across all loaded roots, annotated with its owning root. */
+  allEntries() {
+    const out = [];
+    for (const [root2, state3] of rootStates) {
+      if (state3.data === null) continue;
+      for (const entry of state3.data.files) out.push({ root: root2, entry });
+    }
+    return out;
+  },
+  /** Entries owned by one session across loaded roots. */
+  entriesForSession(sessionId) {
+    const entries = [];
+    const rules = /* @__PURE__ */ new Set();
+    let scanning = false;
+    let root2 = snapshot.rootBySession[sessionId] ?? "";
+    for (const [r, state3] of rootStates) {
+      if (state3.data === null) continue;
+      const mine = state3.data.files.filter((file) => file.owner.sessionId === sessionId);
+      if (mine.length > 0) {
+        if (root2 === "") root2 = r;
+        entries.push(...mine);
+        for (const rule of state3.data.excludeRules) rules.add(rule);
+        if (state3.data.scanning) scanning = true;
+      }
+    }
+    if (root2 !== "" && rules.size === 0) {
+      const data = rootStates.get(root2)?.data;
+      if (data !== null && data !== void 0) {
+        for (const rule of data.excludeRules) rules.add(rule);
+        if (data.scanning) scanning = true;
+      }
+    }
+    return { root: root2, entries, excludeRules: [...rules], scanning };
+  },
+  // ---- Mutations (refresh owning root after success) ---------------------
+  async mark(filePath, status, rootHint) {
+    await talkMapApi.markReport(filePath, status);
+    const root2 = rootHint ?? findRootForPath(filePath);
+    if (root2 !== void 0 && root2 !== "") await this.refresh(root2);
+  },
+  async markMany(filePaths, status, rootHint) {
+    if (filePaths.length === 0) return;
+    await talkMapApi.markReports(filePaths, status);
+    const roots = /* @__PURE__ */ new Set();
+    if (rootHint !== void 0 && rootHint !== "") roots.add(rootHint);
+    for (const p of filePaths) {
+      const r = findRootForPath(p);
+      if (r !== void 0 && r !== "") roots.add(r);
+    }
+    await Promise.all([...roots].map((r) => this.refresh(r)));
+  },
+  async note(filePath, note, rootHint) {
+    await talkMapApi.noteReport(filePath, note);
+    const root2 = rootHint ?? findRootForPath(filePath);
+    if (root2 !== void 0 && root2 !== "") await this.refresh(root2);
+  },
+  async exclude(root2, rule, on) {
+    await talkMapApi.excludeReport(root2, rule, on);
+    await this.refresh(root2);
+  },
+  async assign(filePath, sessionId, rootHint) {
+    await talkMapApi.assignReport(filePath, sessionId);
+    const root2 = rootHint ?? findRootForPath(filePath);
+    if (root2 !== void 0 && root2 !== "") await this.refresh(root2);
+  },
+  async dismiss(filePath, rootHint) {
+    await talkMapApi.dismissReport(filePath);
+    const root2 = rootHint ?? findRootForPath(filePath);
+    if (root2 !== void 0 && root2 !== "") await this.refresh(root2);
+  },
+  async relink(filePath, newPath, rootHint) {
+    await talkMapApi.relinkReport(filePath, newPath);
+    const root2 = rootHint ?? findRootForPath(filePath);
+    if (root2 !== void 0 && root2 !== "") await this.refresh(root2);
+  },
+  async open(filePath, reveal, rootHint) {
+    await talkMapApi.openReport(filePath, reveal);
+    const root2 = rootHint ?? findRootForPath(filePath);
+    if (root2 !== void 0 && root2 !== "") await this.refresh(root2);
+  },
+  async rescan(opts) {
+    await talkMapApi.rescanReports(opts);
+    if (opts.root !== void 0 && opts.root !== "") await this.refresh(opts.root);
+    else {
+      await Promise.all([...rootStates.keys()].map((root2) => this.refresh(root2)));
+    }
+  }
+};
+var uiState = { drawerSessionId: null, highlightPath: null, unreadOpen: false };
+var uiListeners = /* @__PURE__ */ new Set();
+function setUiState(patch) {
+  uiState = { ...uiState, ...patch };
+  for (const listener of uiListeners) listener();
+}
+var reportsUi = {
+  getSnapshot() {
+    return uiState;
+  },
+  subscribe(listener) {
+    uiListeners.add(listener);
+    return () => {
+      uiListeners.delete(listener);
+    };
+  },
+  openDrawer(sessionId, highlightPath) {
+    setUiState({
+      drawerSessionId: sessionId,
+      highlightPath: highlightPath ?? null,
+      unreadOpen: false
+    });
+  },
+  closeDrawer() {
+    if (uiState.drawerSessionId === null && uiState.highlightPath === null) return;
+    setUiState({ drawerSessionId: null, highlightPath: null });
+  },
+  clearHighlight() {
+    if (uiState.highlightPath === null) return;
+    setUiState({ highlightPath: null });
+  },
+  setUnreadOpen(open) {
+    if (uiState.unreadOpen === open) return;
+    setUiState({ unreadOpen: open, ...open ? { drawerSessionId: null, highlightPath: null } : {} });
+  },
+  toggleUnread() {
+    this.setUnreadOpen(!uiState.unreadOpen);
+  }
+};
+
 // src/shared/model.ts
 var INBOX_BOARD_ID = "inbox";
 var UNSORTED_PAGE_ID = "__none__";
@@ -821,11 +1241,11 @@ var UNSORTED_PAGE_ID = "__none__";
 var FLUSH_DELAY_MS = 500;
 var CAMERA_DELAY_MS = 800;
 var state = { phase: "idle", cards: {}, edges: {}, digests: {}, global: null };
-var listeners = /* @__PURE__ */ new Set();
+var listeners2 = /* @__PURE__ */ new Set();
 function setState(next) {
   state = { ...state, ...next };
   setLocalePref(state.global?.locale ?? "auto");
-  for (const listener of listeners) listener();
+  for (const listener of listeners2) listener();
 }
 var dirtyCards = /* @__PURE__ */ new Set();
 var flushTimer;
@@ -857,18 +1277,18 @@ function pushUndo() {
   if (undoStack.length > 50) undoStack.shift();
   redoStack.length = 0;
 }
-function restoreSnapshot(snapshot5) {
+function restoreSnapshot(snapshot6) {
   const previousCards = state.cards;
   const previousEdges = state.edges;
   const currentCamera = state.global?.cameraByBoard;
-  const global = snapshot5.global === null ? state.global : { ...snapshot5.global, cameraByBoard: currentCamera ?? snapshot5.global.cameraByBoard };
-  setState({ cards: snapshot5.cards, edges: snapshot5.edges, ...global !== null ? { global } : {} });
-  const goneCards = Object.keys(previousCards).filter((id2) => snapshot5.cards[id2] === void 0);
-  const goneEdges = Object.keys(previousEdges).filter((id2) => snapshot5.edges[id2] === void 0);
+  const global = snapshot6.global === null ? state.global : { ...snapshot6.global, cameraByBoard: currentCamera ?? snapshot6.global.cameraByBoard };
+  setState({ cards: snapshot6.cards, edges: snapshot6.edges, ...global !== null ? { global } : {} });
+  const goneCards = Object.keys(previousCards).filter((id2) => snapshot6.cards[id2] === void 0);
+  const goneEdges = Object.keys(previousEdges).filter((id2) => snapshot6.edges[id2] === void 0);
   void (async () => {
-    if (Object.keys(snapshot5.cards).length > 0) await talkMapApi.upsertCards({ ...snapshot5.cards });
+    if (Object.keys(snapshot6.cards).length > 0) await talkMapApi.upsertCards({ ...snapshot6.cards });
     if (goneCards.length > 0) await talkMapApi.deleteCards(goneCards);
-    if (Object.keys(snapshot5.edges).length > 0) await talkMapApi.upsertEdges({ ...snapshot5.edges });
+    if (Object.keys(snapshot6.edges).length > 0) await talkMapApi.upsertEdges({ ...snapshot6.edges });
     if (goneEdges.length > 0) await talkMapApi.deleteEdges(goneEdges);
     if (global !== null) await persistGlobal(global, "undo");
   })().catch((error) => {
@@ -925,9 +1345,9 @@ var canvas = {
     return state;
   },
   subscribe(listener) {
-    listeners.add(listener);
+    listeners2.add(listener);
     return () => {
-      listeners.delete(listener);
+      listeners2.delete(listener);
     };
   },
   ensureLoaded() {
@@ -983,6 +1403,8 @@ var canvas = {
       }
     }, () => {
       canvas.refresh();
+    }, (root2) => {
+      reportsStore.invalidate(root2);
     });
   },
   moveCard(id2, x, y) {
@@ -1270,16 +1692,16 @@ var canvas = {
   },
   /** Cmd/Ctrl+Z — board operations only (conversations are not undoable). */
   undo() {
-    const snapshot5 = undoStack.pop();
-    if (snapshot5 === void 0) return;
+    const snapshot6 = undoStack.pop();
+    if (snapshot6 === void 0) return;
     redoStack.push(takeSnapshot());
-    restoreSnapshot(snapshot5);
+    restoreSnapshot(snapshot6);
   },
   redo() {
-    const snapshot5 = redoStack.pop();
-    if (snapshot5 === void 0) return;
+    const snapshot6 = redoStack.pop();
+    if (snapshot6 === void 0) return;
     undoStack.push(takeSnapshot());
-    restoreSnapshot(snapshot5);
+    restoreSnapshot(snapshot6);
   },
   savedCamera(boardId) {
     return state.global?.cameraByBoard[boardId];
@@ -1315,10 +1737,10 @@ function hotkeyMatches(event, value2) {
 }
 
 // src/client/map-state.ts
-var listeners2 = /* @__PURE__ */ new Set();
+var listeners3 = /* @__PURE__ */ new Set();
 var state2 = { open: false };
 function emit() {
-  for (const listener of listeners2) listener();
+  for (const listener of listeners3) listener();
 }
 var escGuards = /* @__PURE__ */ new Set();
 var mapUi = {
@@ -1326,9 +1748,9 @@ var mapUi = {
     return state2;
   },
   subscribe(listener) {
-    listeners2.add(listener);
+    listeners3.add(listener);
     return () => {
-      listeners2.delete(listener);
+      listeners3.delete(listener);
     };
   },
   /**
@@ -1508,6 +1930,18 @@ var titleResolver;
 function setTitleResolver(resolver) {
   titleResolver = resolver;
 }
+function sessionTitle(sessionId) {
+  const resolved = titleResolver?.(sessionId);
+  if (resolved !== void 0 && resolved !== "") return resolved;
+  const services2 = getServices();
+  if (services2 === void 0) return void 0;
+  try {
+    const snapshot6 = services2.sessions.list().getSnapshot();
+    return snapshot6.byId[sessionId]?.displayTitle;
+  } catch {
+    return void 0;
+  }
+}
 var titleTable = [];
 function setTitleTable(next) {
   titleTable = next;
@@ -1521,7 +1955,7 @@ function allCards() {
 }
 
 // src/client/MapOverlay.tsx
-var import_react17 = require("react");
+var import_react19 = require("react");
 
 // src/client/font-scale.ts
 var STORAGE_KEY = "dsh.talk-pages.font-step";
@@ -1534,37 +1968,37 @@ function read() {
   return Number.isFinite(value2) ? Math.min(MAX, Math.max(MIN, Math.round(value2))) : 0;
 }
 var step = read();
-var snapshot = step;
-var listeners3 = /* @__PURE__ */ new Set();
+var snapshot2 = step;
+var listeners4 = /* @__PURE__ */ new Set();
 function publish() {
-  snapshot = step;
+  snapshot2 = step;
   if (typeof localStorage !== "undefined") {
     try {
       localStorage.setItem(STORAGE_KEY, String(step));
     } catch {
     }
   }
-  for (const listener of listeners3) listener();
+  for (const listener of listeners4) listener();
 }
 var fontScale = {
   getSnapshot() {
-    return snapshot;
+    return snapshot2;
   },
   subscribe(listener) {
-    listeners3.add(listener);
+    listeners4.add(listener);
     return () => {
-      listeners3.delete(listener);
+      listeners4.delete(listener);
     };
   },
   /** CSS value for the panel root. */
   css() {
-    return `${snapshot}px`;
+    return `${snapshot2}px`;
   },
   canDecrease() {
-    return snapshot > MIN;
+    return snapshot2 > MIN;
   },
   canIncrease() {
-    return snapshot < MAX;
+    return snapshot2 < MAX;
   },
   increase() {
     if (step >= MAX) return;
@@ -1639,7 +2073,7 @@ function cleanSnippet(raw, query) {
 
 // dsh-css: dsh-css:src/client/talk-pages.module.css
 var __tagId = "dsh-talk-pages/talk-pages.module.css";
-var __css = `.tm_toggleButton { display: flex; align-items: center; justify-content: center; gap: 6px; width: 32px; height: 32px; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; } .tm_toggleButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_toggleButtonActive { background: var(--dsw-alias-interactive-bg-active); color: var(--dsw-alias-brand-primary); } .tm_toggleRow { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: none; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; text-align: left; } .tm_toggleRow:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_toggleLabel { white-space: nowrap; } .tm_toggleIcon { width: 18px; height: 18px; flex: none; } .tm_panel { height: 100%; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); } .tm_header { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px max(14px, calc(var(--dsh-frame-leading-clearance, 0px) + 10px)); border-bottom: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); flex: none; } .tm_backButton { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 38px; padding: 0 18px 0 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(14px + var(--tm-font-step, 0px)); font-weight: 600; line-height: 1; cursor: pointer; } .tm_backButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_globalSearch { position: relative; display: flex; align-items: center; gap: 6px; margin-right: 8px; } .tm_globalSearchInput { width: 200px; font: inherit; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 5px 9px; outline: none; } .tm_globalSearchInput:focus { border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.3)); } .tm_globalSearchButton { font: inherit; font-size: calc(11.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 5px 10px; cursor: pointer; } .tm_globalSearchButton:hover { color: var(--dsw-alias-label-primary); } .tm_globalSearchBackdrop { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-start; justify-content: center; padding-top: 9vh; } .tm_globalSearchPanel { width: min(980px, 92vw); max-height: 76vh; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5); overflow: hidden; } .tm_globalSearchHead { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); } .tm_globalSearchTitle { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_globalSearchBody { padding: 0 16px 14px; overflow-y: auto; overscroll-behavior: contain; } .tm_searchInlineLoading { display: flex; align-items: center; padding: 4px 0 2px 10px; } .tm_searchInlineLoading > span { width: 62%; } .tm_drawerScrollSensor { width: 100%; height: 1px; opacity: 0; } .tm_fontGroup { display: flex; align-items: center; gap: 4px; margin-right: 6px; } .tm_fontButton { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 46px; height: 28px; padding: 0 8px; line-height: 1; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: calc(12px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_fontButton:hover:not(:disabled) { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.3)); } .tm_fontButton:disabled { opacity: 0.4; cursor: default; } .tm_fontGlyphSmall, .tm_fontGlyphLarge { display: inline-block; width: calc(9px + 0px); text-align: center; line-height: 1; } .tm_fontGlyphSmall, .tm_fontGlyphLarge { font-size: calc(13px + var(--tm-font-step, 0px)); } .tm_fontSign { display: inline-block; font-size: calc(10px + var(--tm-font-step, 0px)); line-height: 1; transform: translateY(-3px); } .tm_fontReset { min-width: 50px; } .tm_fontReset { min-width: 44px; } .tm_headerSpace { flex: 1; } .tm_langButton { flex: none; min-width: 72px; height: 34px; padding: 0 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; white-space: nowrap; } .tm_langButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_closeButton { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; } .tm_closeButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_zoomResetLabel { font-size: calc(9px + var(--tm-font-step, 0px)); font-weight: 700; letter-spacing: -0.5px; } .tm_pageTabs { display: flex; align-items: center; gap: 8px; flex: none; min-height: 40px; padding: 6px 14px; border-bottom: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); overflow: hidden; } .tm_pageTabScroll { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; } .tm_pageTab { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 220px; height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); font-weight: 600; cursor: pointer; white-space: nowrap; } .tm_pageTab:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_pageTabActive { border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); } .tm_pageTabTitle { overflow: hidden; text-overflow: ellipsis; } .tm_pageTabCount { flex: none; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-tertiary); font-size: calc(10px + var(--tm-font-step, 0px)); font-weight: 600; line-height: 16px; text-align: center; } .tm_pageTabsSpace { flex: 1; min-width: 8px; } .tm_pageAction { flex: none; height: 28px; padding: 0 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); font-weight: 600; cursor: pointer; white-space: nowrap; } .tm_pageAction:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_pageActionOn { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); } .tm_canvas { flex: 1; min-height: 0; position: relative; } @media (prefers-reduced-motion: reduce) { .tm_canvas .react-flow__edge circle { opacity: 0.28; } } .tm_canvas .react-flow__node { transition: transform 200ms cubic-bezier(0.2, 0.8, 0.25, 1); } .tm_canvas .react-flow__node.dragging, .tm_canvas .react-flow__node.tmDragging { transition: none; } .tm_canvas .react-flow__nodesselection, .tm_canvas .react-flow__nodesselection-rect { display: none !important; pointer-events: none !important; } .tm_card { position: relative; width: 224px; min-height: 104px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 1px 3px var(--dsw-alias-bg-mask-1); font-size: calc(13px + var(--tm-font-step, 0px)); } .tm_cardSelected { border-color: var(--dsw-alias-brand-primary); } .tm_cardGhost { opacity: 0.55; border-style: dashed; } .tm_cardTop { display: flex; align-items: center; gap: 6px; min-width: 0; } .tm_cardTitle { font-weight: 600; font-size: calc(13px + var(--tm-font-step, 0px)); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; } .tm_runningDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ffffff; animation: tm_talkmap-pulse 1.6s ease-in-out infinite; } @keyframes tm_talkmap-pulse { 50% { opacity: 0.35; } } .tm_cardNext { display: flex; align-items: baseline; gap: 6px; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); min-width: 0; } .tm_cardNextLabel { flex: none; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-brand-primary); font-weight: 600; } .tm_cardNextText { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .tm_cardStale { flex: none; color: var(--dsw-alias-state-warn-primary); font-size: calc(12px + var(--tm-font-step, 0px)); } .tm_cardFooter { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_cardTime { flex: none; } .tm_cardChip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; font-size: calc(10px + var(--tm-font-step, 0px)); font-weight: 600; white-space: nowrap; border: 1px solid transparent; } .tm_cardChipRunning { color: #ffffff; background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.35); } .tm_cardChipWaiting { color: rgb(245, 178, 46); background: rgba(245, 178, 46, 0.14); border-color: rgba(245, 178, 46, 0.42); } .tm_cardChipDone { color: rgb(52, 199, 89); background: rgba(52, 199, 89, 0.14); border-color: rgba(52, 199, 89, 0.42); } .tm_cardChipError { color: rgb(242, 78, 78); background: rgba(242, 78, 78, 0.14); border-color: rgba(242, 78, 78, 0.45); } .tm_cardChipDraft { color: rgb(255, 197, 61); background: rgba(255, 197, 61, 0.18); border-color: rgba(255, 197, 61, 0.5); } .tm_cardChipInterrupted { color: rgb(214, 158, 92); background: rgba(214, 158, 92, 0.14); border-color: rgba(214, 158, 92, 0.42); } .tm_cardSummary { font-size: calc(12px + var(--tm-font-step, 0px)); line-height: 1.45; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; } .tm_cardBadgeWaiting { padding: 1px 7px; border-radius: 999px; font-size: calc(10px + var(--tm-font-step, 0px)); color: var(--dsw-alias-state-warn-label); background: var(--dsw-alias-state-warn-tertiary); } .tm_cardBadgeDone { padding: 1px 7px; border-radius: 999px; font-size: calc(10px + var(--tm-font-step, 0px)); color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-tertiary); } .tm_cardLampRunning { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34), 0 0 16px 2px rgba(255, 255, 255, 0.2), 0 0 40px 9px rgba(255, 255, 255, 0.1); } .tm_dialogBackdrop { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(2px); animation: tm_tmFadeIn 140ms ease-out; } .tm_digestDialog { width: min(720px, 86vw); max-height: 82vh; display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 14px; border-radius: 14px; background: var(--dsw-alias-bg-elevated, #232323); border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); animation: tm_tmRiseIn 200ms cubic-bezier(0.16, 1, 0.3, 1); } .tm_digestDialogHead { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .tm_digestDialogTitle { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_digestDialogFrom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); } .tm_digestLabel { margin-top: 4px; font-size: calc(10.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary, rgba(255, 255, 255, 0.5)); } .tm_digestText { width: 100%; min-height: 96px; max-height: 30vh; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(11.5px + var(--tm-font-step, 0px)); line-height: 1.62; resize: none; } .tm_digestEmpty { padding: 18px 4px; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); } .tm_digestActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; } .tm_renameBackdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.42); display: flex; align-items: flex-start; justify-content: center; padding-top: 22vh; } .tm_renameDialog { width: min(420px, 90vw); background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42); padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 10px; } .tm_renameHeading { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_renameInput { width: 100%; box-sizing: border-box; font: inherit; font-size: calc(13px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 8px 10px; outline: none; } .tm_renameInput:focus { border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.35)); } .tm_renameError { font-size: calc(12px + var(--tm-font-step, 0px)); color: rgb(242, 78, 78); } .tm_renameActions { display: flex; justify-content: flex-end; gap: 8px; } .tm_renameButton { font: inherit; font-size: calc(12.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 6px 12px; cursor: pointer; } .tm_renameButton:hover { color: var(--dsw-alias-label-primary); } .tm_renamePrimary { color: #0b0b0c; background: rgb(255, 214, 106); border-color: rgb(255, 214, 106); } .tm_renamePrimary:disabled { opacity: 0.5; cursor: default; } .tm_cardPin { display: inline-flex; align-items: center; flex: none; color: rgb(255, 214, 106); filter: drop-shadow(0 0 5px rgba(255, 214, 106, 0.85)); animation: tm_talkmap-pin-glow 2.6s ease-in-out infinite; } @keyframes tm_talkmap-pin-glow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(255, 214, 106, 0.6)); opacity: 0.92; } 50% { filter: drop-shadow(0 0 9px rgba(255, 214, 106, 1)); opacity: 1; } } .tm_cardReticle { position: absolute; inset: -5px; pointer-events: none; filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.45)); } .tm_cardReticle i { position: absolute; width: 13px; height: 13px; border: 2px solid rgba(255, 255, 255, 0.9); } .tm_cardReticle i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 4px; } .tm_cardReticle i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 4px; } .tm_cardReticle i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 4px; } .tm_cardReticle i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 4px; } .tm_cardQuiet { opacity: 0.62; transition: opacity 140ms ease; } .tm_cardQuiet:hover { opacity: 1; } .tm_stackBadgeBusy { color: rgb(255, 197, 61); border-color: rgba(255, 197, 61, 0.5); } @property --tm-ring-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; } .tm_cardLampRunning::after { content: ''; position: absolute; inset: -2px; border-radius: 12px; padding: 2px; background: conic-gradient( from var(--tm-ring-angle), rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, 0) 190deg, rgba(255, 255, 255, 0.18) 250deg, rgba(255, 255, 255, 0.55) 292deg, rgba(255, 255, 255, 1) 325deg, rgba(255, 255, 255, 0.4) 352deg, rgba(255, 255, 255, 0) 360deg ); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: tm_talkmap-ring-sweep 1.8s linear infinite; pointer-events: none; } @keyframes tm_talkmap-ring-sweep { to { --tm-ring-angle: 360deg; } } .tm_cardLampDone { animation: tm_talkmap-lamp-green 2.8s ease-in-out infinite; } .tm_cardLampError { animation: tm_talkmap-lamp-red 1.9s ease-in-out infinite; } .tm_cardLampWaiting { animation: tm_talkmap-lamp-amber 3.4s ease-in-out infinite; } @keyframes tm_talkmap-lamp-green { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(52, 199, 89, 0.40), 0 0 14px 1px rgba(52, 199, 89, 0.26), 0 0 34px 8px rgba(52, 199, 89, 0.11); } 50% { box-shadow: inset 0 0 0 1px rgba(52, 199, 89, 0.72), 0 0 24px 5px rgba(52, 199, 89, 0.46), 0 0 62px 20px rgba(52, 199, 89, 0.22); } } @keyframes tm_talkmap-lamp-amber { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(245, 178, 46, 0.42), 0 0 14px 1px rgba(245, 178, 46, 0.24), 0 0 34px 8px rgba(245, 178, 46, 0.11); } 50% { box-shadow: inset 0 0 0 1px rgba(245, 178, 46, 0.72), 0 0 24px 5px rgba(245, 178, 46, 0.44), 0 0 60px 19px rgba(245, 178, 46, 0.20); } } @keyframes tm_talkmap-lamp-red { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(242, 78, 78, 0.46), 0 0 14px 1px rgba(242, 78, 78, 0.28), 0 0 34px 8px rgba(242, 78, 78, 0.12); } 50% { box-shadow: inset 0 0 0 1px rgba(242, 78, 78, 0.80), 0 0 26px 6px rgba(242, 78, 78, 0.52), 0 0 66px 22px rgba(242, 78, 78, 0.26); } } .tm_cardRemove { align-self: flex-start; padding: 3px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_cardRemove:hover { background: var(--dsw-alias-interactive-bg-hover-danger); color: var(--dsw-alias-state-error-primary); } .tm_cardHandle { width: 10px; height: 10px; background: var(--dsw-alias-border-l3); border: 2px solid var(--dsw-alias-bg-layer-1); opacity: 0; } .tm_card:hover .tm_cardHandle, .tm_canvasConnecting .tm_cardHandle { opacity: 1; } .tm_cardHandle:hover { background: var(--dsw-alias-brand-primary); } .tm_cardRefresh { flex: none; margin-left: auto; width: 22px; height: 22px; padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary); font-size: calc(13px + var(--tm-font-step, 0px)); line-height: 1; cursor: pointer; opacity: 0; transition: opacity 120ms ease; } .tm_card:hover .tm_cardRefresh { opacity: 1; } .tm_cardRefresh:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_cardRefreshBusy { opacity: 1; animation: tm_talkmap-spin 1s linear infinite; } @keyframes tm_talkmap-spin { to { transform: rotate(360deg); } } .tm_spawnPanel { position: absolute; right: 24px; top: 24px; z-index: 6; width: 420px; max-width: calc(100% - 48px); display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 30px var(--dsw-alias-bg-mask-2); } .tm_spawnHeading { font-size: calc(14px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_spawnFrom { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); } .tm_spawnModes { display: flex; gap: 6px; } .tm_spawnModeBtn { flex: 1; padding: 5px 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_spawnModeBtn:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_spawnModeActive { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-active); } .tm_spawnHint { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_spawnTextarea { width: 100%; resize: vertical; min-height: 140px; padding: 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: calc(13px + var(--tm-font-step, 0px)); line-height: 1.5; font-family: inherit; } .tm_spawnError { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-state-error-primary); word-break: break-all; } .tm_spawnActions { display: flex; justify-content: flex-end; gap: 8px; } .tm_spawnBtnPrimary { padding: 6px 16px; border: none; border-radius: 8px; background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_spawnBtnPrimary:hover { background: var(--dsw-alias-button-primary-hover); } .tm_spawnBtnPrimary:disabled { background: var(--dsw-alias-button-primary-dimmed); cursor: default; } .tm_spawnBtnGhost { padding: 6px 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_spawnBtnGhost:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_wsFrame { position: relative; border: 1.5px dashed var(--dsw-alias-border-l2); border-radius: 16px; background: transparent; } .tm_wsFrameBlocked { border-color: rgb(242, 78, 78) !important; box-shadow: 0 0 0 1px rgba(242, 78, 78, 0.45) inset; } .tm_wsFrameSelected { border-style: solid; border-color: var(--dsw-alias-brand-primary); } .tm_wsFrameLabel { position: absolute; top: -12px; left: 14px; display: flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); font-size: calc(12px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-secondary); white-space: nowrap; pointer-events: auto; cursor: grab; z-index: 5; } .tm_wsFrameLabel:active { cursor: grabbing; } .tm_wsFrameEdge { position: absolute; pointer-events: auto; cursor: grab; } .tm_wsFrameEdge:active { cursor: grabbing; } .tm_wsFrameCount { font-weight: 400; color: var(--dsw-alias-label-tertiary); } .tm_menu { position: absolute; z-index: 60; min-width: 200px; max-width: 280px; max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; padding: 6px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 30px var(--dsw-alias-bg-mask-2); } .tm_menuTitle { flex: none; padding: 4px 10px 6px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_menuSearch { flex: none; box-sizing: border-box; width: calc(100% - 8px); margin: 2px 4px 6px; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 7px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: calc(12px + var(--tm-font-step, 0px)); font-family: inherit; } .tm_menuHint { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-dimmed); } .tm_menuPreview { flex: none; padding: 0 10px 4px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); word-break: break-all; } .tm_menuError { flex: none; padding: 0 10px 4px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-state-error-primary); word-break: break-all; } .tm_menuEmpty { padding: 8px 10px; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_menuItem { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 10px; border: none; border-radius: 7px; background: transparent; color: var(--dsw-alias-label-primary); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tm_menuIcon { flex: none; width: 14px; height: 14px; color: var(--dsw-alias-label-secondary); } .tm_menuItemDanger { color: rgb(242, 78, 78); } .tm_menuItemDanger .tm_menuIcon { color: rgb(242, 78, 78); } .tm_menuItem:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); } .tm_menuItem:disabled { color: var(--dsw-alias-label-dimmed); cursor: default; } .tm_wsFrameHidden { font-weight: 400; color: var(--dsw-alias-state-warn-primary); } .tm_emptyHint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: calc(13px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); pointer-events: none; z-index: 4; } .tm_toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 8; max-width: 70%; padding: 7px 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 4px 16px var(--dsw-alias-bg-mask-2); font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-primary); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tm_stackCell { position: relative; width: 224px; height: 104px; cursor: pointer; } .tm_stackSheetBack, .tm_stackSheetMid { position: absolute; inset: 0; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); } .tm_stackSheetBack { transform: translate(11px, 11px) scale(0.95); opacity: 0.35; } .tm_stackSheetMid { transform: translate(5px, 5px) scale(0.977); opacity: 0.6; } .tm_stackFace { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); transition: border-color 140ms ease, transform 140ms ease; } .tm_stackCell:hover .tm_stackFace { border-color: var(--dsw-alias-brand-primary); transform: translateY(-1px); } .tm_stackFaceTitle { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; } .tm_stackBadge { flex: none; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); font-size: calc(11px + var(--tm-font-step, 0px)); font-variant-numeric: tabular-nums; } .tm_drawerBackdrop { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: var(--dsw-alias-bg-mask-2); } .tm_drawer { width: min(1120px, 94%); max-height: 84%; box-sizing: border-box; display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l1); border-radius: 16px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 18px 48px var(--dsw-alias-bg-mask-2); overflow: hidden; } .tm_drawerHead { display: flex; align-items: center; gap: 10px; flex: none; padding: 12px 14px; border-bottom: 1px solid var(--dsw-alias-border-l1); } .tm_drawerTitle { font-size: calc(14px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_drawerCount { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_drawerSpace { flex: 1; } .tm_drawerHint { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_drawerClose { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(16px + var(--tm-font-step, 0px)); line-height: 1; cursor: pointer; } .tm_drawerClose:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_drawerHits > .tm_drawerHit { animation: tm_tmPopIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both; } .tm_drawerHits > .tm_drawerHit:nth-child(1) { animation-delay: 20ms; } .tm_drawerHits > .tm_drawerHit:nth-child(2) { animation-delay: 34ms; } .tm_drawerHits > .tm_drawerHit:nth-child(3) { animation-delay: 48ms; } .tm_drawerHits > .tm_drawerHit:nth-child(4) { animation-delay: 62ms; } .tm_drawerHits > .tm_drawerHit:nth-child(5) { animation-delay: 76ms; } .tm_drawerHits > .tm_drawerHit:nth-child(n+6) { animation-delay: 90ms; } .tm_searchLoading { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 2px; } .tm_searchLoadingBar { position: relative; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.07); } .tm_searchLoadingBar > i { position: absolute; inset: 0 auto 0 0; width: 34%; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--dsw-alias-brand-primary), transparent); animation: tm_tmSlideBar 1150ms cubic-bezier(0.4, 0, 0.2, 1) infinite; } @keyframes tm_tmSlideBar { 0% { transform: translateX(-100%); } 100% { transform: translateX(320%); } } .tm_searchSkeletonRow { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; } .tm_searchSkeletonTitle, .tm_searchSkeletonLine { display: block; height: 9px; border-radius: 4px; background: linear-gradient(90deg, rgba(255,255,255,0.05), rgba(255,255,255,0.12), rgba(255,255,255,0.05)); background-size: 220% 100%; animation: tm_tmShimmer 1300ms ease-in-out infinite; } .tm_searchSkeletonTitle { width: 38%; } .tm_searchSkeletonLine { width: 78%; } @keyframes tm_tmShimmer { 0% { background-position: 120% 0; } 100% { background-position: -60% 0; } } @media (prefers-reduced-motion: reduce) { .tm_drawerHits > .tm_drawerHit, .tm_searchLoadingBar > i, .tm_searchSkeletonTitle, .tm_searchSkeletonLine { animation: none; } } @keyframes tm_tmFadeIn { from { opacity: 0; } to { opacity: 1; } } @keyframes tm_tmFadeOut { from { opacity: 1; } to { opacity: 0; } } @keyframes tm_tmRiseIn { from { opacity: 0; transform: translateY(26px) scale(0.94); } 60% { opacity: 1; } to { opacity: 1; transform: none; } } @keyframes tm_tmRiseOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(0.985); } } @keyframes tm_tmPopIn { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } } @keyframes tm_tmCardIn { from { opacity: 0; transform: translateY(6px) scale(0.99); } to { opacity: 1; transform: none; } } .tm_drawerBackdrop { animation: tm_tmFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both; } .tm_drawerBackdropOut { animation: tm_tmFadeOut 130ms ease-in both; } .tm_drawer { animation: tm_tmRiseIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both; will-change: transform, opacity; } .tm_drawerOut { animation: tm_tmRiseOut 150ms cubic-bezier(0.4, 0, 0.7, 0.2) both; } .tm_globalSearchBackdrop { animation: tm_tmFadeIn 130ms ease-out both; } .tm_globalSearchPanel { animation: tm_tmRiseIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both; will-change: transform, opacity; } .tm_menu { animation: tm_tmPopIn 120ms cubic-bezier(0.2, 0.9, 0.25, 1) both; } .tm_card { transition: transform 120ms ease-out, box-shadow 160ms ease-out, opacity 160ms ease-out; } .tm_card:hover { transform: translateY(-1px); } .tm_reactFlowNodeEnter { animation: tm_tmCardIn 170ms cubic-bezier(0.2, 0.9, 0.25, 1) both; } .tm_stackCell { transition: transform 120ms ease-out, box-shadow 160ms ease-out; } .tm_stackCell:hover { transform: translateY(-2px); } .tm_wsFrameLabel { transition: color 120ms ease-out, background 120ms ease-out, box-shadow 120ms ease-out; } .tm_wsFrameLabel:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); } .tm_toast { animation: tm_tmRiseIn 160ms cubic-bezier(0.2, 0.9, 0.25, 1) both; } .tm_snippetCode { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.94em; padding: 0 3px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); } .tm_snippetLink { color: var(--dsw-alias-brand-primary); } @media (prefers-reduced-motion: reduce) { .tm_drawerBackdrop, .tm_drawerBackdropOut, .tm_drawer, .tm_drawerOut, .tm_globalSearchBackdrop, .tm_globalSearchPanel, .tm_menu, .tm_toast, .tm_reactFlowNodeEnter { animation: none; } .tm_card, .tm_stackCell, .tm_wsFrameLabel { transition: none; } .tm_card:hover, .tm_stackCell:hover { transform: none; } } .tm_drawerSearchRow { display: flex; align-items: center; gap: 8px; padding: 0 14px 8px; } .tm_drawerSearch { flex: 1; min-width: 0; font: inherit; font-size: calc(12.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 6px 10px; outline: none; } .tm_drawerSearch:focus { border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.3)); } .tm_drawerSearchGo { flex: none; font: inherit; font-size: calc(11.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 5px 10px; cursor: pointer; } .tm_drawerSearchGo:hover { color: var(--dsw-alias-label-primary); } .tm_drawerSearchState { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); flex: none; } .tm_drawerSearchError { flex: none; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(11px + var(--tm-font-step, 0px)); color: rgb(242, 78, 78); } .tm_drawerEmpty { grid-column: 1 / -1; padding: 10px 4px; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); } .tm_drawerHits { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l2); } .tm_drawerHitsHead { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); letter-spacing: 0.04em; } .tm_drawerHit { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer; } .tm_drawerHit:hover { border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.3)); } .tm_drawerRoleChip { flex: none; margin-right: 6px; padding: 0 5px; border-radius: 4px; font-size: calc(9.5px + var(--tm-font-step, 0px)); line-height: 1.6; color: var(--dsw-alias-label-secondary); background: rgba(255, 255, 255, 0.07); } .tm_drawerRoleChip[data-talkmap-role="user"] { color: rgba(160, 210, 255, 0.95); background: rgba(90, 160, 255, 0.14); } .tm_hitMark { color: #0b0b0c; background: rgb(255, 214, 106); border-radius: 3px; padding: 0 2px; } .tm_drawerHitHead { display: flex; align-items: center; gap: 6px; min-width: 0; } .tm_drawerAgentChip { flex: none; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); font-size: calc(10px + var(--tm-font-step, 0px)); line-height: 1.5; color: var(--dsw-alias-label-secondary); letter-spacing: 0.02em; } .tm_drawerAgentChipSub { color: rgb(255, 214, 106); border-color: rgba(255, 214, 106, 0.5); background: rgba(255, 214, 106, 0.1); } .tm_drawerHitTitle { display: block; width: 100%; text-align: left; font: inherit; font-size: calc(12.5px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); background: transparent; border: none; padding: 0 0 2px; cursor: pointer; } .tm_drawerHitTitle:hover { color: var(--dsw-alias-brand-primary); } .tm_peek { position: fixed; z-index: 80; width: min(500px, 88vw); max-height: 42vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); } .tm_peekTitle { font-size: calc(11.5px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-secondary); padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid var(--dsw-alias-border-l2); } .tm_peekLine { font-size: calc(12px + var(--tm-font-step, 0px)); line-height: 1.55; color: var(--dsw-alias-label-primary); white-space: pre-wrap; word-break: break-word; } .tm_peekHint { margin-top: 6px; font-size: calc(10.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); opacity: 0.7; } .tm_drawerHitMore { align-self: flex-start; margin-top: 2px; font: inherit; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: none; padding: 2px 0 2px 10px; cursor: pointer; } .tm_drawerHitMore:hover { color: var(--dsw-alias-brand-primary); } .tm_drawerHitBlock { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; padding-left: 2px; } .tm_drawerHitLine { display: block; width: 100%; text-align: left; font: inherit; font-size: calc(11.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: none; padding: 2px 0 2px 10px; border-left: 2px solid var(--dsw-alias-border-l2); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tm_drawerHitLine:hover { color: var(--dsw-alias-label-primary); border-left-color: var(--dsw-alias-brand-primary); } .tm_drawerScroll { overscroll-behavior: contain; scroll-behavior: auto; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, 224px); justify-content: center; align-content: start; gap: 12px; padding: 16px; } .tm_drawerCard[draggable="true"] { cursor: grab; } .tm_drawerCard[data-talkmap-drag="1"] { cursor: grabbing; opacity: 0.55; transform: scale(0.98); } .tm_cardLinks { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; } .tm_cardLinkChip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; border-radius: 4px; font-size: calc(9.5px + var(--tm-font-step, 0px)); line-height: 1.7; color: var(--dsw-alias-label-secondary); background: rgba(255, 255, 255, 0.06); } .tm_cardLinkChip[data-talkmap-link="out"] { color: rgba(255, 214, 106, 0.9); background: rgba(255, 214, 106, 0.12); } .tm_drawerCard { width: 224px; box-sizing: border-box; text-align: left; font: inherit; cursor: pointer; background: var(--dsw-alias-bg-layer-1); } .tm_drawerCard:hover { border-color: var(--dsw-alias-brand-primary); } .tm_wsFrameResize { position: absolute; z-index: 2; pointer-events: auto; opacity: 0.5; } .tm_wsFrameResize:hover { opacity: 1; border-color: var(--dsw-alias-brand-primary); } .tm_wsFrameResizeN { cursor: ns-resize; border-top: 3px solid var(--dsw-alias-border-l3); border-radius: 14px 14px 0 0; } .tm_wsFrameResizeS { cursor: ns-resize; border-bottom: 3px solid var(--dsw-alias-border-l3); border-radius: 0 0 14px 14px; } .tm_wsFrameResizeW { cursor: ew-resize; border-left: 3px solid var(--dsw-alias-border-l3); border-radius: 14px 0 0 14px; } .tm_wsFrameResizeE { cursor: ew-resize; border-right: 3px solid var(--dsw-alias-border-l3); border-radius: 0 14px 14px 0; } .tm_wsFrameResizeNw, .tm_wsFrameResizeNe, .tm_wsFrameResizeSw, .tm_wsFrameResizeSe { width: 26px; height: 26px; z-index: 3; } .tm_wsFrameResizeNw { cursor: nwse-resize; border-left: 3px solid var(--dsw-alias-border-l3); border-top: 3px solid var(--dsw-alias-border-l3); border-top-left-radius: 14px; } .tm_wsFrameResizeNe { cursor: nesw-resize; border-right: 3px solid var(--dsw-alias-border-l3); border-top: 3px solid var(--dsw-alias-border-l3); border-top-right-radius: 14px; } .tm_wsFrameResizeSw { cursor: nesw-resize; border-left: 3px solid var(--dsw-alias-border-l3); border-bottom: 3px solid var(--dsw-alias-border-l3); border-bottom-left-radius: 14px; } .tm_wsFrameResizeSe { cursor: nwse-resize; border-right: 3px solid var(--dsw-alias-border-l3); border-bottom: 3px solid var(--dsw-alias-border-l3); border-bottom-right-radius: 14px; } .tm_batchBar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 24px var(--dsw-alias-bg-mask-2); } .tm_batchCount { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); white-space: nowrap; } .tm_batchSpace { width: 6px; } .tm_batchAction { padding: 5px 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-primary); font-size: calc(12px + var(--tm-font-step, 0px)); cursor: pointer; white-space: nowrap; } .tm_batchAction:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); } .tm_batchAction:disabled { opacity: 0.5; cursor: default; } .tm_batchDanger { color: var(--dsw-alias-state-error-primary); } .tm_pickBox { position: absolute; top: 6px; right: 6px; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--dsw-alias-border-l3); border-radius: 4px; background: var(--dsw-alias-bg-base); color: transparent; font-size: calc(11px + var(--tm-font-step, 0px)); line-height: 1; pointer-events: none; } .tm_pickBoxChecked { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-brand-primary); color: #fff; } .tm_colorToolbar { position: absolute; top: 12px; left: 12px; z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 6px 20px var(--dsw-alias-bg-mask-2); } .tm_colorToolbarLabel { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); margin-right: 2px; white-space: nowrap; } .tm_colorSwatch { width: 16px; height: 16px; padding: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 50%; cursor: pointer; } .tm_colorSwatch:hover { transform: scale(1.15); } .tm_colorSwatchClear { display: flex; align-items: center; justify-content: center; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); line-height: 1; } .tm_colorSwatchClear:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } .tm_drawerWires { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; } .tm_drawerScroll { position: relative; } .tm_drawerScroll > .tm_card, .tm_drawerScroll > [data-stack-card] { position: relative; z-index: 1; } .tm_canvas .react-flow__edges { z-index: 0 !important; } .tm_canvas .react-flow__nodes { z-index: 1 !important; } .tm_statusRail { position: absolute; left: 0; top: 0; bottom: 0; z-index: 6; pointer-events: none; --rail-card-w: 224px; --rail-pad: 10px; --rail-card-outer: calc(var(--rail-card-w) + 26px); --rail-w: calc(var(--rail-card-outer) + var(--rail-pad) * 2 + 2px); } .tm_statusRailPanel { position: absolute; left: 0; top: 0; bottom: 0; width: var(--rail-w); box-sizing: border-box; padding: var(--rail-pad); display: flex; flex-direction: column; gap: 8px; background: var(--dsw-alias-bg-elevated, rgba(18, 20, 26, 0.94)); border-right: 1px solid var(--dsw-alias-border-secondary); box-shadow: 6px 0 26px rgba(0, 0, 0, 0.32); backdrop-filter: blur(10px); transform: translateX(-101%); visibility: hidden; transition: transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 320ms ease, visibility 0s linear 320ms; pointer-events: none; } .tm_statusRail[data-open="1"] .tm_statusRailPanel { transform: translateX(0); visibility: visible; transition-delay: 0s; pointer-events: auto; } .tm_statusRailHead { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px 0; } .tm_statusRailTitle { flex: 1; font-size: 12px; letter-spacing: 0.02em; color: var(--dsw-alias-label-secondary); } .tm_statusRailCount { font-size: 11px; color: var(--dsw-alias-label-tertiary, #6b7280); font-variant-numeric: tabular-nums; } .tm_statusRailList { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px 0 14px; } .tm_statusRailEmpty { padding: 8px 4px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); } .tm_statusRailSlot { position: relative; } .tm_statusRailSlot[draggable="true"] { cursor: grab; } .tm_statusRailSlot[draggable="true"]:active { cursor: grabbing; } .tm_statusRailCard { width: var(--rail-card-w); min-height: 84px; cursor: grab; transition: transform 120ms ease, box-shadow 120ms ease; } .tm_statusRailCard:active { cursor: grabbing; } .tm_statusRailSlotFloating { pointer-events: none; } .tm_statusRailCardDragging { cursor: grabbing; transform: scale(1.02) rotate(-0.3deg); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); opacity: 0.97; } .tm_statusRailCard:hover { transform: translateY(-1px); } .tm_statusRailTab { position: absolute; top: 50%; left: 0; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 30px; padding: 13px 7px; border: 1px solid rgba(255, 255, 255, 0.16); border-left: none; border-radius: 0 11px 11px 0; background: rgba(38, 42, 52, 0.42); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); box-shadow: 3px 0 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); color: var(--dsw-alias-label-primary); cursor: pointer; font: inherit; pointer-events: auto; transition: left 320ms cubic-bezier(0.22, 0.61, 0.36, 1), color 140ms ease, background 140ms ease; } .tm_statusRail[data-open="1"] .tm_statusRailTab { left: calc(var(--rail-w) - 1px); } .tm_statusRailTab:hover { color: #ffffff; background: rgba(58, 64, 78, 0.55); } .tm_statusRailTabCount { font-size: 10px; line-height: 1; padding: 2px 4px; border-radius: 999px; background: var(--dsw-alias-brand-primary); color: #0b0d12; font-variant-numeric: tabular-nums; } .tm_dangerBackdrop { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 14, 0.55); backdrop-filter: blur(2px); } .tm_dangerDialog { width: min(420px, calc(100% - 48px)); padding: 18px 18px 14px; border: 1px solid var(--dsw-alias-border-secondary); border-radius: 14px; background: var(--dsw-alias-bg-elevated, #16181f); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); } .tm_dangerTitle { font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_dangerBody { margin-top: 8px; font-size: 12.5px; line-height: 1.6; color: var(--dsw-alias-label-secondary); } .tm_dangerActions { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; } .tm_dangerCancel, .tm_dangerOk { padding: 6px 14px; border-radius: 8px; font: inherit; font-size: 12.5px; cursor: pointer; } .tm_dangerCancel { border: 1px solid var(--dsw-alias-border-secondary); background: transparent; color: var(--dsw-alias-label-secondary); } .tm_dangerCancel:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } .tm_dangerOk { border: 1px solid rgba(242, 78, 78, 0.55); background: rgba(242, 78, 78, 0.16); color: #ff6b6b; } .tm_dangerOk:hover { background: rgba(242, 78, 78, 0.28); color: #ff8a8a; } .tm_statusRailGhost { visibility: hidden; } .tm_statusRailFloating { position: fixed; z-index: 20; pointer-events: none; } .tm_priorityHigh { --tm-priority: #f24e4e; } .tm_priorityMid { --tm-priority: #f5b22e; } .tm_priorityLow { --tm-priority: #4e9bf2; } .tm_priorityHigh, .tm_priorityMid, .tm_priorityLow { box-shadow: inset 4px 0 0 var(--tm-priority); } .tm_priorityChip { margin-left: auto; color: var(--tm-priority); background: color-mix(in srgb, var(--tm-priority) 16%, transparent); border: 1px solid color-mix(in srgb, var(--tm-priority) 46%, transparent); } .tm_pickerMask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); } .tm_picker { width: min(680px, calc(100vw - 48px)); max-height: min(720px, calc(100vh - 64px)); display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5); font-size: calc(13px + var(--tm-font-step, 0px)); } .tm_pickerHead, .tm_pickerFoot { display: flex; align-items: center; gap: 10px; padding: 12px 16px; flex: none; } .tm_pickerHead { border-bottom: 1px solid var(--dsw-alias-border-l1); } .tm_pickerFoot { border-top: 1px solid var(--dsw-alias-border-l1); } .tm_pickerTitle { font-weight: 600; flex: 1; } .tm_pickerClose { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 15px; } .tm_pickerTools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; flex: none; } .tm_pickerSearch { flex: 1; min-width: 160px; font: inherit; color: inherit; background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 6px 10px; outline: none; } .tm_pickerFilters { display: flex; gap: 4px; } .tm_pickerFilter, .tm_pickerCancel, .tm_pickerApply { font: inherit; color: var(--dsw-alias-label-secondary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; padding: 4px 12px; cursor: pointer; } .tm_pickerFilterOn { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.4)); background: var(--dsw-alias-interactive-bg-hover); } .tm_pickerApply { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.4)); font-weight: 600; } .tm_pickerBulk { display: flex; gap: 10px; } .tm_pickerLink { border: 0; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; font: inherit; text-decoration: underline; padding: 0; } .tm_pickerList { overflow-y: auto; padding: 0 16px 8px; flex: 1; min-height: 120px; } .tm_pickerEmpty { padding: 28px 0; text-align: center; color: var(--dsw-alias-label-secondary); } .tm_pickerGroupTitle { position: sticky; top: 0; padding: 8px 0 4px; font-weight: 600; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); } .tm_pickerRow { display: flex; align-items: center; gap: 10px; padding: 5px 4px; border-radius: 6px; cursor: pointer; } .tm_pickerRow:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_pickerRowTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tm_pickerTag { font-size: 0.85em; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); } .tm_pickerTime { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); min-width: 40px; text-align: right; } .tm_pickerAuto { display: flex; align-items: center; gap: 6px; flex: 1; color: var(--dsw-alias-label-secondary); } .tm_pickerCount { color: var(--dsw-alias-label-secondary); } .tm_cardChipArchived { color: var(--dsw-alias-label-secondary); border: 1px dashed var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.35)); background: transparent; }`;
+var __css = `.tm_toggleButton { display: flex; align-items: center; justify-content: center; gap: 6px; width: 32px; height: 32px; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; } .tm_toggleButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_toggleButtonActive { background: var(--dsw-alias-interactive-bg-active); color: var(--dsw-alias-brand-primary); } .tm_toggleRow { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: none; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; text-align: left; } .tm_toggleRow:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_toggleLabel { white-space: nowrap; } .tm_toggleIcon { width: 18px; height: 18px; flex: none; } .tm_panel { height: 100%; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); } .tm_header { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px max(14px, calc(var(--dsh-frame-leading-clearance, 0px) + 10px)); border-bottom: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); flex: none; } .tm_backButton { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 38px; padding: 0 18px 0 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(14px + var(--tm-font-step, 0px)); font-weight: 600; line-height: 1; cursor: pointer; } .tm_backButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_globalSearch { position: relative; display: flex; align-items: center; gap: 6px; margin-right: 8px; } .tm_globalSearchInput { width: 200px; font: inherit; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 5px 9px; outline: none; } .tm_globalSearchInput:focus { border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.3)); } .tm_globalSearchButton { font: inherit; font-size: calc(11.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 5px 10px; cursor: pointer; } .tm_globalSearchButton:hover { color: var(--dsw-alias-label-primary); } .tm_globalSearchBackdrop { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-start; justify-content: center; padding-top: 9vh; } .tm_globalSearchPanel { width: min(980px, 92vw); max-height: 76vh; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5); overflow: hidden; } .tm_globalSearchHead { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--dsw-alias-border-l2); } .tm_globalSearchTitle { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_globalSearchBody { padding: 0 16px 14px; overflow-y: auto; overscroll-behavior: contain; } .tm_searchInlineLoading { display: flex; align-items: center; padding: 4px 0 2px 10px; } .tm_searchInlineLoading > span { width: 62%; } .tm_drawerScrollSensor { width: 100%; height: 1px; opacity: 0; } .tm_fontGroup { display: flex; align-items: center; gap: 4px; margin-right: 6px; } .tm_fontButton { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 46px; height: 28px; padding: 0 8px; line-height: 1; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: calc(12px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_fontButton:hover:not(:disabled) { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.3)); } .tm_fontButton:disabled { opacity: 0.4; cursor: default; } .tm_fontGlyphSmall, .tm_fontGlyphLarge { display: inline-block; width: calc(9px + 0px); text-align: center; line-height: 1; } .tm_fontGlyphSmall, .tm_fontGlyphLarge { font-size: calc(13px + var(--tm-font-step, 0px)); } .tm_fontSign { display: inline-block; font-size: calc(10px + var(--tm-font-step, 0px)); line-height: 1; transform: translateY(-3px); } .tm_fontReset { min-width: 50px; } .tm_fontReset { min-width: 44px; } .tm_headerSpace { flex: 1; } .tm_langButton { flex: none; min-width: 72px; height: 34px; padding: 0 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; white-space: nowrap; } .tm_langButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_closeButton { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; } .tm_closeButton:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_zoomResetLabel { font-size: calc(9px + var(--tm-font-step, 0px)); font-weight: 700; letter-spacing: -0.5px; } .tm_pageTabs { display: flex; align-items: center; gap: 8px; flex: none; min-height: 40px; padding: 6px 14px; border-bottom: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); overflow: hidden; } .tm_pageTabScroll { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; } .tm_pageTab { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 220px; height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); font-weight: 600; cursor: pointer; white-space: nowrap; } .tm_pageTab:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_pageTabActive { border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); } .tm_pageTabTitle { overflow: hidden; text-overflow: ellipsis; } .tm_pageTabCount { flex: none; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-tertiary); font-size: calc(10px + var(--tm-font-step, 0px)); font-weight: 600; line-height: 16px; text-align: center; } .tm_pageTabsSpace { flex: 1; min-width: 8px; } .tm_pageAction { flex: none; height: 28px; padding: 0 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); font-weight: 600; cursor: pointer; white-space: nowrap; } .tm_pageAction:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_pageActionOn { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); } .tm_canvas { flex: 1; min-height: 0; position: relative; } @media (prefers-reduced-motion: reduce) { .tm_canvas .react-flow__edge circle { opacity: 0.28; } } .tm_canvas .react-flow__node { transition: transform 200ms cubic-bezier(0.2, 0.8, 0.25, 1); } .tm_canvas .react-flow__node.dragging, .tm_canvas .react-flow__node.tmDragging { transition: none; } .tm_canvas .react-flow__nodesselection, .tm_canvas .react-flow__nodesselection-rect { display: none !important; pointer-events: none !important; } .tm_card { position: relative; width: 224px; min-height: 104px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 1px 3px var(--dsw-alias-bg-mask-1); font-size: calc(13px + var(--tm-font-step, 0px)); } .tm_cardSelected { border-color: var(--dsw-alias-brand-primary); } .tm_cardGhost { opacity: 0.55; border-style: dashed; } .tm_cardTop { display: flex; align-items: center; gap: 6px; min-width: 0; } .tm_cardTitle { font-weight: 600; font-size: calc(13px + var(--tm-font-step, 0px)); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; } .tm_runningDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ffffff; animation: tm_talkmap-pulse 1.6s ease-in-out infinite; } @keyframes tm_talkmap-pulse { 50% { opacity: 0.35; } } .tm_cardNext { display: flex; align-items: baseline; gap: 6px; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); min-width: 0; } .tm_cardNextLabel { flex: none; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-brand-primary); font-weight: 600; } .tm_cardNextText { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .tm_cardStale { flex: none; color: var(--dsw-alias-state-warn-primary); font-size: calc(12px + var(--tm-font-step, 0px)); } .tm_cardFooter { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; row-gap: 4px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_cardTime { flex: none; } .tm_cardChip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; font-size: calc(10px + var(--tm-font-step, 0px)); font-weight: 600; white-space: nowrap; border: 1px solid transparent; } .tm_cardChipRunning { color: #ffffff; background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.35); } .tm_cardChipWaiting { color: rgb(245, 178, 46); background: rgba(245, 178, 46, 0.14); border-color: rgba(245, 178, 46, 0.42); } .tm_cardChipDone { color: rgb(52, 199, 89); background: rgba(52, 199, 89, 0.14); border-color: rgba(52, 199, 89, 0.42); } .tm_cardChipError { color: rgb(242, 78, 78); background: rgba(242, 78, 78, 0.14); border-color: rgba(242, 78, 78, 0.45); } .tm_cardChipDraft { color: rgb(255, 197, 61); background: rgba(255, 197, 61, 0.18); border-color: rgba(255, 197, 61, 0.5); } .tm_cardChipInterrupted { color: rgb(214, 158, 92); background: rgba(214, 158, 92, 0.14); border-color: rgba(214, 158, 92, 0.42); } .tm_cardSummary { font-size: calc(12px + var(--tm-font-step, 0px)); line-height: 1.45; color: var(--dsw-alias-label-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; } .tm_cardBadgeWaiting { padding: 1px 7px; border-radius: 999px; font-size: calc(10px + var(--tm-font-step, 0px)); color: var(--dsw-alias-state-warn-label); background: var(--dsw-alias-state-warn-tertiary); } .tm_cardBadgeDone { padding: 1px 7px; border-radius: 999px; font-size: calc(10px + var(--tm-font-step, 0px)); color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-tertiary); } .tm_cardLampRunning { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34), 0 0 16px 2px rgba(255, 255, 255, 0.2), 0 0 40px 9px rgba(255, 255, 255, 0.1); } .tm_dialogBackdrop { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(2px); animation: tm_tmFadeIn 140ms ease-out; } .tm_digestDialog { width: min(720px, 86vw); max-height: 82vh; display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 14px; border-radius: 14px; background: var(--dsw-alias-bg-elevated, #232323); border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); animation: tm_tmRiseIn 200ms cubic-bezier(0.16, 1, 0.3, 1); } .tm_digestDialogHead { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .tm_digestDialogTitle { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_digestDialogFrom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); } .tm_digestLabel { margin-top: 4px; font-size: calc(10.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary, rgba(255, 255, 255, 0.5)); } .tm_digestText { width: 100%; min-height: 96px; max-height: 30vh; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(11.5px + var(--tm-font-step, 0px)); line-height: 1.62; resize: none; } .tm_digestEmpty { padding: 18px 4px; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); } .tm_digestActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; } .tm_renameBackdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.42); display: flex; align-items: flex-start; justify-content: center; padding-top: 22vh; } .tm_renameDialog { width: min(420px, 90vw); background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42); padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 10px; } .tm_renameHeading { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_renameInput { width: 100%; box-sizing: border-box; font: inherit; font-size: calc(13px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 8px 10px; outline: none; } .tm_renameInput:focus { border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.35)); } .tm_renameError { font-size: calc(12px + var(--tm-font-step, 0px)); color: rgb(242, 78, 78); } .tm_renameActions { display: flex; justify-content: flex-end; gap: 8px; } .tm_renameButton { font: inherit; font-size: calc(12.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 6px 12px; cursor: pointer; } .tm_renameButton:hover { color: var(--dsw-alias-label-primary); } .tm_renamePrimary { color: #0b0b0c; background: rgb(255, 214, 106); border-color: rgb(255, 214, 106); } .tm_renamePrimary:disabled { opacity: 0.5; cursor: default; } .tm_cardPin { display: inline-flex; align-items: center; flex: none; color: rgb(255, 214, 106); filter: drop-shadow(0 0 5px rgba(255, 214, 106, 0.85)); animation: tm_talkmap-pin-glow 2.6s ease-in-out infinite; } @keyframes tm_talkmap-pin-glow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(255, 214, 106, 0.6)); opacity: 0.92; } 50% { filter: drop-shadow(0 0 9px rgba(255, 214, 106, 1)); opacity: 1; } } .tm_cardReticle { position: absolute; inset: -5px; pointer-events: none; filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.45)); } .tm_cardReticle i { position: absolute; width: 13px; height: 13px; border: 2px solid rgba(255, 255, 255, 0.9); } .tm_cardReticle i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 4px; } .tm_cardReticle i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 4px; } .tm_cardReticle i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 4px; } .tm_cardReticle i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 4px; } .tm_cardQuiet { opacity: 0.62; transition: opacity 140ms ease; } .tm_cardQuiet:hover { opacity: 1; } .tm_stackBadgeBusy { color: rgb(255, 197, 61); border-color: rgba(255, 197, 61, 0.5); } @property --tm-ring-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; } .tm_cardLampRunning::after { content: ''; position: absolute; inset: -2px; border-radius: 12px; padding: 2px; background: conic-gradient( from var(--tm-ring-angle), rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, 0) 190deg, rgba(255, 255, 255, 0.18) 250deg, rgba(255, 255, 255, 0.55) 292deg, rgba(255, 255, 255, 1) 325deg, rgba(255, 255, 255, 0.4) 352deg, rgba(255, 255, 255, 0) 360deg ); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: tm_talkmap-ring-sweep 1.8s linear infinite; pointer-events: none; } @keyframes tm_talkmap-ring-sweep { to { --tm-ring-angle: 360deg; } } .tm_cardLampDone { animation: tm_talkmap-lamp-green 2.8s ease-in-out infinite; } .tm_cardLampError { animation: tm_talkmap-lamp-red 1.9s ease-in-out infinite; } .tm_cardLampWaiting { animation: tm_talkmap-lamp-amber 3.4s ease-in-out infinite; } @keyframes tm_talkmap-lamp-green { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(52, 199, 89, 0.40), 0 0 14px 1px rgba(52, 199, 89, 0.26), 0 0 34px 8px rgba(52, 199, 89, 0.11); } 50% { box-shadow: inset 0 0 0 1px rgba(52, 199, 89, 0.72), 0 0 24px 5px rgba(52, 199, 89, 0.46), 0 0 62px 20px rgba(52, 199, 89, 0.22); } } @keyframes tm_talkmap-lamp-amber { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(245, 178, 46, 0.42), 0 0 14px 1px rgba(245, 178, 46, 0.24), 0 0 34px 8px rgba(245, 178, 46, 0.11); } 50% { box-shadow: inset 0 0 0 1px rgba(245, 178, 46, 0.72), 0 0 24px 5px rgba(245, 178, 46, 0.44), 0 0 60px 19px rgba(245, 178, 46, 0.20); } } @keyframes tm_talkmap-lamp-red { 0%, 100% { box-shadow: inset 0 0 0 1px rgba(242, 78, 78, 0.46), 0 0 14px 1px rgba(242, 78, 78, 0.28), 0 0 34px 8px rgba(242, 78, 78, 0.12); } 50% { box-shadow: inset 0 0 0 1px rgba(242, 78, 78, 0.80), 0 0 26px 6px rgba(242, 78, 78, 0.52), 0 0 66px 22px rgba(242, 78, 78, 0.26); } } .tm_cardRemove { align-self: flex-start; padding: 3px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_cardRemove:hover { background: var(--dsw-alias-interactive-bg-hover-danger); color: var(--dsw-alias-state-error-primary); } .tm_cardHandle { width: 10px; height: 10px; background: var(--dsw-alias-border-l3); border: 2px solid var(--dsw-alias-bg-layer-1); opacity: 0; } .tm_card:hover .tm_cardHandle, .tm_canvasConnecting .tm_cardHandle { opacity: 1; } .tm_cardHandle:hover { background: var(--dsw-alias-brand-primary); } .tm_cardRefresh { flex: none; margin-left: auto; width: 22px; height: 22px; padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-tertiary); font-size: calc(13px + var(--tm-font-step, 0px)); line-height: 1; cursor: pointer; opacity: 0; transition: opacity 120ms ease; } .tm_card:hover .tm_cardRefresh { opacity: 1; } .tm_cardRefresh:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_cardRefreshBusy { opacity: 1; animation: tm_talkmap-spin 1s linear infinite; } @keyframes tm_talkmap-spin { to { transform: rotate(360deg); } } .tm_spawnPanel { position: absolute; right: 24px; top: 24px; z-index: 6; width: 420px; max-width: calc(100% - 48px); display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 30px var(--dsw-alias-bg-mask-2); } .tm_spawnHeading { font-size: calc(14px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_spawnFrom { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); } .tm_spawnModes { display: flex; gap: 6px; } .tm_spawnModeBtn { flex: 1; padding: 5px 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_spawnModeBtn:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_spawnModeActive { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-interactive-bg-active); } .tm_spawnHint { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_spawnTextarea { width: 100%; resize: vertical; min-height: 140px; padding: 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: calc(13px + var(--tm-font-step, 0px)); line-height: 1.5; font-family: inherit; } .tm_spawnError { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-state-error-primary); word-break: break-all; } .tm_spawnActions { display: flex; justify-content: flex-end; gap: 8px; } .tm_spawnBtnPrimary { padding: 6px 16px; border: none; border-radius: 8px; background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_spawnBtnPrimary:hover { background: var(--dsw-alias-button-primary-hover); } .tm_spawnBtnPrimary:disabled { background: var(--dsw-alias-button-primary-dimmed); cursor: default; } .tm_spawnBtnGhost { padding: 6px 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; } .tm_spawnBtnGhost:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_wsFrame { position: relative; border: 1.5px dashed var(--dsw-alias-border-l2); border-radius: 16px; background: transparent; } .tm_wsFrameBlocked { border-color: rgb(242, 78, 78) !important; box-shadow: 0 0 0 1px rgba(242, 78, 78, 0.45) inset; } .tm_wsFrameSelected { border-style: solid; border-color: var(--dsw-alias-brand-primary); } .tm_wsFrameLabel { position: absolute; top: -12px; left: 14px; display: flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); font-size: calc(12px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-secondary); white-space: nowrap; pointer-events: auto; cursor: grab; z-index: 5; } .tm_wsFrameLabel:active { cursor: grabbing; } .tm_wsFrameEdge { position: absolute; pointer-events: auto; cursor: grab; } .tm_wsFrameEdge:active { cursor: grabbing; } .tm_wsFrameCount { font-weight: 400; color: var(--dsw-alias-label-tertiary); } .tm_menu { position: absolute; z-index: 60; min-width: 200px; max-width: 280px; max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; padding: 6px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 30px var(--dsw-alias-bg-mask-2); } .tm_menuTitle { flex: none; padding: 4px 10px 6px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_menuSearch { flex: none; box-sizing: border-box; width: calc(100% - 8px); margin: 2px 4px 6px; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 7px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: calc(12px + var(--tm-font-step, 0px)); font-family: inherit; } .tm_menuHint { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-dimmed); } .tm_menuPreview { flex: none; padding: 0 10px 4px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); word-break: break-all; } .tm_menuError { flex: none; padding: 0 10px 4px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-state-error-primary); word-break: break-all; } .tm_menuEmpty { padding: 8px 10px; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_menuItem { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 10px; border: none; border-radius: 7px; background: transparent; color: var(--dsw-alias-label-primary); font-size: calc(13px + var(--tm-font-step, 0px)); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tm_menuIcon { flex: none; width: 14px; height: 14px; color: var(--dsw-alias-label-secondary); } .tm_menuItemDanger { color: rgb(242, 78, 78); } .tm_menuItemDanger .tm_menuIcon { color: rgb(242, 78, 78); } .tm_menuItem:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); } .tm_menuItem:disabled { color: var(--dsw-alias-label-dimmed); cursor: default; } .tm_wsFrameHidden { font-weight: 400; color: var(--dsw-alias-state-warn-primary); } .tm_emptyHint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: calc(13px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); pointer-events: none; z-index: 4; } .tm_toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 8; max-width: 70%; padding: 7px 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 4px 16px var(--dsw-alias-bg-mask-2); font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-primary); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tm_stackCell { position: relative; width: 224px; height: 104px; cursor: pointer; } .tm_stackSheetBack, .tm_stackSheetMid { position: absolute; inset: 0; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); } .tm_stackSheetBack { transform: translate(11px, 11px) scale(0.95); opacity: 0.35; } .tm_stackSheetMid { transform: translate(5px, 5px) scale(0.977); opacity: 0.6; } .tm_stackFace { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); transition: border-color 140ms ease, transform 140ms ease; } .tm_stackCell:hover .tm_stackFace { border-color: var(--dsw-alias-brand-primary); transform: translateY(-1px); } .tm_stackFaceTitle { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; } .tm_stackBadge { flex: none; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); font-size: calc(11px + var(--tm-font-step, 0px)); font-variant-numeric: tabular-nums; } .tm_drawerBackdrop { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: var(--dsw-alias-bg-mask-2); } .tm_drawer { width: min(1120px, 94%); max-height: 84%; box-sizing: border-box; display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l1); border-radius: 16px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 18px 48px var(--dsw-alias-bg-mask-2); overflow: hidden; } .tm_drawerHead { display: flex; align-items: center; gap: 10px; flex: none; padding: 12px 14px; border-bottom: 1px solid var(--dsw-alias-border-l1); } .tm_drawerTitle { font-size: calc(14px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_drawerCount { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_drawerSpace { flex: 1; } .tm_drawerHint { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); } .tm_drawerClose { flex: none; width: 30px; height: 30px; padding: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(16px + var(--tm-font-step, 0px)); line-height: 1; cursor: pointer; } .tm_drawerClose:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_drawerHits > .tm_drawerHit { animation: tm_tmPopIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both; } .tm_drawerHits > .tm_drawerHit:nth-child(1) { animation-delay: 20ms; } .tm_drawerHits > .tm_drawerHit:nth-child(2) { animation-delay: 34ms; } .tm_drawerHits > .tm_drawerHit:nth-child(3) { animation-delay: 48ms; } .tm_drawerHits > .tm_drawerHit:nth-child(4) { animation-delay: 62ms; } .tm_drawerHits > .tm_drawerHit:nth-child(5) { animation-delay: 76ms; } .tm_drawerHits > .tm_drawerHit:nth-child(n+6) { animation-delay: 90ms; } .tm_searchLoading { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 2px; } .tm_searchLoadingBar { position: relative; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.07); } .tm_searchLoadingBar > i { position: absolute; inset: 0 auto 0 0; width: 34%; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--dsw-alias-brand-primary), transparent); animation: tm_tmSlideBar 1150ms cubic-bezier(0.4, 0, 0.2, 1) infinite; } @keyframes tm_tmSlideBar { 0% { transform: translateX(-100%); } 100% { transform: translateX(320%); } } .tm_searchSkeletonRow { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; } .tm_searchSkeletonTitle, .tm_searchSkeletonLine { display: block; height: 9px; border-radius: 4px; background: linear-gradient(90deg, rgba(255,255,255,0.05), rgba(255,255,255,0.12), rgba(255,255,255,0.05)); background-size: 220% 100%; animation: tm_tmShimmer 1300ms ease-in-out infinite; } .tm_searchSkeletonTitle { width: 38%; } .tm_searchSkeletonLine { width: 78%; } @keyframes tm_tmShimmer { 0% { background-position: 120% 0; } 100% { background-position: -60% 0; } } @media (prefers-reduced-motion: reduce) { .tm_drawerHits > .tm_drawerHit, .tm_searchLoadingBar > i, .tm_searchSkeletonTitle, .tm_searchSkeletonLine { animation: none; } } @keyframes tm_tmFadeIn { from { opacity: 0; } to { opacity: 1; } } @keyframes tm_tmFadeOut { from { opacity: 1; } to { opacity: 0; } } @keyframes tm_tmRiseIn { from { opacity: 0; transform: translateY(26px) scale(0.94); } 60% { opacity: 1; } to { opacity: 1; transform: none; } } @keyframes tm_tmRiseOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(0.985); } } @keyframes tm_tmPopIn { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } } @keyframes tm_tmCardIn { from { opacity: 0; transform: translateY(6px) scale(0.99); } to { opacity: 1; transform: none; } } .tm_drawerBackdrop { animation: tm_tmFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both; } .tm_drawerBackdropOut { animation: tm_tmFadeOut 130ms ease-in both; } .tm_drawer { animation: tm_tmRiseIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both; will-change: transform, opacity; } .tm_drawerOut { animation: tm_tmRiseOut 150ms cubic-bezier(0.4, 0, 0.7, 0.2) both; } .tm_globalSearchBackdrop { animation: tm_tmFadeIn 130ms ease-out both; } .tm_globalSearchPanel { animation: tm_tmRiseIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both; will-change: transform, opacity; } .tm_menu { animation: tm_tmPopIn 120ms cubic-bezier(0.2, 0.9, 0.25, 1) both; } .tm_card { transition: transform 120ms ease-out, box-shadow 160ms ease-out, opacity 160ms ease-out; } .tm_card:hover { transform: translateY(-1px); } .tm_reactFlowNodeEnter { animation: tm_tmCardIn 170ms cubic-bezier(0.2, 0.9, 0.25, 1) both; } .tm_stackCell { transition: transform 120ms ease-out, box-shadow 160ms ease-out; } .tm_stackCell:hover { transform: translateY(-2px); } .tm_wsFrameLabel { transition: color 120ms ease-out, background 120ms ease-out, box-shadow 120ms ease-out; } .tm_wsFrameLabel:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); } .tm_toast { animation: tm_tmRiseIn 160ms cubic-bezier(0.2, 0.9, 0.25, 1) both; } .tm_snippetCode { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.94em; padding: 0 3px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); } .tm_snippetLink { color: var(--dsw-alias-brand-primary); } @media (prefers-reduced-motion: reduce) { .tm_drawerBackdrop, .tm_drawerBackdropOut, .tm_drawer, .tm_drawerOut, .tm_globalSearchBackdrop, .tm_globalSearchPanel, .tm_menu, .tm_toast, .tm_reactFlowNodeEnter { animation: none; } .tm_card, .tm_stackCell, .tm_wsFrameLabel { transition: none; } .tm_card:hover, .tm_stackCell:hover { transform: none; } } .tm_drawerSearchRow { display: flex; align-items: center; gap: 8px; padding: 0 14px 8px; } .tm_drawerSearch { flex: 1; min-width: 0; font: inherit; font-size: calc(12.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 6px 10px; outline: none; } .tm_drawerSearch:focus { border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.3)); } .tm_drawerSearchGo { flex: none; font: inherit; font-size: calc(11.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 5px 10px; cursor: pointer; } .tm_drawerSearchGo:hover { color: var(--dsw-alias-label-primary); } .tm_drawerSearchState { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); flex: none; } .tm_drawerSearchError { flex: none; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(11px + var(--tm-font-step, 0px)); color: rgb(242, 78, 78); } .tm_drawerEmpty { grid-column: 1 / -1; padding: 10px 4px; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); } .tm_drawerHits { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l2); } .tm_drawerHitsHead { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); letter-spacing: 0.04em; } .tm_drawerHit { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer; } .tm_drawerHit:hover { border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.3)); } .tm_drawerRoleChip { flex: none; margin-right: 6px; padding: 0 5px; border-radius: 4px; font-size: calc(9.5px + var(--tm-font-step, 0px)); line-height: 1.6; color: var(--dsw-alias-label-secondary); background: rgba(255, 255, 255, 0.07); } .tm_drawerRoleChip[data-talkmap-role="user"] { color: rgba(160, 210, 255, 0.95); background: rgba(90, 160, 255, 0.14); } .tm_hitMark { color: #0b0b0c; background: rgb(255, 214, 106); border-radius: 3px; padding: 0 2px; } .tm_drawerHitHead { display: flex; align-items: center; gap: 6px; min-width: 0; } .tm_drawerAgentChip { flex: none; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); font-size: calc(10px + var(--tm-font-step, 0px)); line-height: 1.5; color: var(--dsw-alias-label-secondary); letter-spacing: 0.02em; } .tm_drawerAgentChipSub { color: rgb(255, 214, 106); border-color: rgba(255, 214, 106, 0.5); background: rgba(255, 214, 106, 0.1); } .tm_drawerHitTitle { display: block; width: 100%; text-align: left; font: inherit; font-size: calc(12.5px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); background: transparent; border: none; padding: 0 0 2px; cursor: pointer; } .tm_drawerHitTitle:hover { color: var(--dsw-alias-brand-primary); } .tm_peek { position: fixed; z-index: 80; width: min(500px, 88vw); max-height: 42vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); } .tm_peekTitle { font-size: calc(11.5px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-secondary); padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid var(--dsw-alias-border-l2); } .tm_peekLine { font-size: calc(12px + var(--tm-font-step, 0px)); line-height: 1.55; color: var(--dsw-alias-label-primary); white-space: pre-wrap; word-break: break-word; } .tm_peekHint { margin-top: 6px; font-size: calc(10.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); opacity: 0.7; } .tm_drawerHitMore { align-self: flex-start; margin-top: 2px; font: inherit; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: none; padding: 2px 0 2px 10px; cursor: pointer; } .tm_drawerHitMore:hover { color: var(--dsw-alias-brand-primary); } .tm_drawerHitBlock { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; padding-left: 2px; } .tm_drawerHitLine { display: block; width: 100%; text-align: left; font: inherit; font-size: calc(11.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); background: transparent; border: none; padding: 2px 0 2px 10px; border-left: 2px solid var(--dsw-alias-border-l2); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tm_drawerHitLine:hover { color: var(--dsw-alias-label-primary); border-left-color: var(--dsw-alias-brand-primary); } .tm_drawerScroll { overscroll-behavior: contain; scroll-behavior: auto; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, 224px); justify-content: center; align-content: start; gap: 12px; padding: 16px; } .tm_drawerCard[draggable="true"] { cursor: grab; } .tm_drawerCard[data-talkmap-drag="1"] { cursor: grabbing; opacity: 0.55; transform: scale(0.98); } .tm_cardLinks { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; } .tm_cardLinkChip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; border-radius: 4px; font-size: calc(9.5px + var(--tm-font-step, 0px)); line-height: 1.7; color: var(--dsw-alias-label-secondary); background: rgba(255, 255, 255, 0.06); } .tm_cardLinkChip[data-talkmap-link="out"] { color: rgba(255, 214, 106, 0.9); background: rgba(255, 214, 106, 0.12); } .tm_drawerCard { width: 224px; box-sizing: border-box; text-align: left; font: inherit; cursor: pointer; background: var(--dsw-alias-bg-layer-1); } .tm_drawerCard:hover { border-color: var(--dsw-alias-brand-primary); } .tm_wsFrameResize { position: absolute; z-index: 2; pointer-events: auto; opacity: 0.5; } .tm_wsFrameResize:hover { opacity: 1; border-color: var(--dsw-alias-brand-primary); } .tm_wsFrameResizeN { cursor: ns-resize; border-top: 3px solid var(--dsw-alias-border-l3); border-radius: 14px 14px 0 0; } .tm_wsFrameResizeS { cursor: ns-resize; border-bottom: 3px solid var(--dsw-alias-border-l3); border-radius: 0 0 14px 14px; } .tm_wsFrameResizeW { cursor: ew-resize; border-left: 3px solid var(--dsw-alias-border-l3); border-radius: 14px 0 0 14px; } .tm_wsFrameResizeE { cursor: ew-resize; border-right: 3px solid var(--dsw-alias-border-l3); border-radius: 0 14px 14px 0; } .tm_wsFrameResizeNw, .tm_wsFrameResizeNe, .tm_wsFrameResizeSw, .tm_wsFrameResizeSe { width: 26px; height: 26px; z-index: 3; } .tm_wsFrameResizeNw { cursor: nwse-resize; border-left: 3px solid var(--dsw-alias-border-l3); border-top: 3px solid var(--dsw-alias-border-l3); border-top-left-radius: 14px; } .tm_wsFrameResizeNe { cursor: nesw-resize; border-right: 3px solid var(--dsw-alias-border-l3); border-top: 3px solid var(--dsw-alias-border-l3); border-top-right-radius: 14px; } .tm_wsFrameResizeSw { cursor: nesw-resize; border-left: 3px solid var(--dsw-alias-border-l3); border-bottom: 3px solid var(--dsw-alias-border-l3); border-bottom-left-radius: 14px; } .tm_wsFrameResizeSe { cursor: nwse-resize; border-right: 3px solid var(--dsw-alias-border-l3); border-bottom: 3px solid var(--dsw-alias-border-l3); border-bottom-right-radius: 14px; } .tm_batchBar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 24px var(--dsw-alias-bg-mask-2); } .tm_batchCount { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); white-space: nowrap; } .tm_batchSpace { width: 6px; } .tm_batchAction { padding: 5px 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-primary); font-size: calc(12px + var(--tm-font-step, 0px)); cursor: pointer; white-space: nowrap; } .tm_batchAction:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); } .tm_batchAction:disabled { opacity: 0.5; cursor: default; } .tm_batchDanger { color: var(--dsw-alias-state-error-primary); } .tm_pickBox { position: absolute; top: 6px; right: 6px; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--dsw-alias-border-l3); border-radius: 4px; background: var(--dsw-alias-bg-base); color: transparent; font-size: calc(11px + var(--tm-font-step, 0px)); line-height: 1; pointer-events: none; } .tm_pickBoxChecked { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-brand-primary); color: #fff; } .tm_colorToolbar { position: absolute; top: 12px; left: 12px; z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 6px 20px var(--dsw-alias-bg-mask-2); } .tm_colorToolbarLabel { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary); margin-right: 2px; white-space: nowrap; } .tm_colorSwatch { width: 16px; height: 16px; padding: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 50%; cursor: pointer; } .tm_colorSwatch:hover { transform: scale(1.15); } .tm_colorSwatchClear { display: flex; align-items: center; justify-content: center; background: transparent; color: var(--dsw-alias-label-secondary); font-size: calc(12px + var(--tm-font-step, 0px)); line-height: 1; } .tm_colorSwatchClear:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } .tm_drawerWires { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; } .tm_drawerScroll { position: relative; } .tm_drawerScroll > .tm_card, .tm_drawerScroll > [data-stack-card] { position: relative; z-index: 1; } .tm_canvas .react-flow__edges { z-index: 0 !important; } .tm_canvas .react-flow__nodes { z-index: 1 !important; } .tm_statusRail { position: absolute; left: 0; top: 0; bottom: 0; z-index: 6; pointer-events: none; --rail-card-w: 224px; --rail-pad: 10px; --rail-card-outer: calc(var(--rail-card-w) + 26px); --rail-w: calc(var(--rail-card-outer) + var(--rail-pad) * 2 + 2px); } .tm_statusRailPanel { position: absolute; left: 0; top: 0; bottom: 0; width: var(--rail-w); box-sizing: border-box; padding: var(--rail-pad); display: flex; flex-direction: column; gap: 8px; background: var(--dsw-alias-bg-elevated, rgba(18, 20, 26, 0.94)); border-right: 1px solid var(--dsw-alias-border-secondary); box-shadow: 6px 0 26px rgba(0, 0, 0, 0.32); backdrop-filter: blur(10px); transform: translateX(-101%); visibility: hidden; transition: transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 320ms ease, visibility 0s linear 320ms; pointer-events: none; } .tm_statusRail[data-open="1"] .tm_statusRailPanel { transform: translateX(0); visibility: visible; transition-delay: 0s; pointer-events: auto; } .tm_statusRailHead { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px 0; } .tm_statusRailTitle { flex: 1; font-size: 12px; letter-spacing: 0.02em; color: var(--dsw-alias-label-secondary); } .tm_statusRailCount { font-size: 11px; color: var(--dsw-alias-label-tertiary, #6b7280); font-variant-numeric: tabular-nums; } .tm_statusRailList { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px 0 14px; } .tm_statusRailEmpty { padding: 8px 4px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); } .tm_statusRailSlot { position: relative; } .tm_statusRailSlot[draggable="true"] { cursor: grab; } .tm_statusRailSlot[draggable="true"]:active { cursor: grabbing; } .tm_statusRailCard { width: var(--rail-card-w); min-height: 84px; cursor: grab; transition: transform 120ms ease, box-shadow 120ms ease; } .tm_statusRailCard:active { cursor: grabbing; } .tm_statusRailSlotFloating { pointer-events: none; } .tm_statusRailCardDragging { cursor: grabbing; transform: scale(1.02) rotate(-0.3deg); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); opacity: 0.97; } .tm_statusRailCard:hover { transform: translateY(-1px); } .tm_statusRailTab { position: absolute; top: 50%; left: 0; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 30px; padding: 13px 7px; border: 1px solid rgba(255, 255, 255, 0.16); border-left: none; border-radius: 0 11px 11px 0; background: rgba(38, 42, 52, 0.42); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); box-shadow: 3px 0 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08); color: var(--dsw-alias-label-primary); cursor: pointer; font: inherit; pointer-events: auto; transition: left 320ms cubic-bezier(0.22, 0.61, 0.36, 1), color 140ms ease, background 140ms ease; } .tm_statusRail[data-open="1"] .tm_statusRailTab { left: calc(var(--rail-w) - 1px); } .tm_statusRailTab:hover { color: #ffffff; background: rgba(58, 64, 78, 0.55); } .tm_statusRailTabCount { font-size: 10px; line-height: 1; padding: 2px 4px; border-radius: 999px; background: var(--dsw-alias-brand-primary); color: #0b0d12; font-variant-numeric: tabular-nums; } .tm_dangerBackdrop { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 14, 0.55); backdrop-filter: blur(2px); } .tm_dangerDialog { width: min(420px, calc(100% - 48px)); padding: 18px 18px 14px; border: 1px solid var(--dsw-alias-border-secondary); border-radius: 14px; background: var(--dsw-alias-bg-elevated, #16181f); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); } .tm_dangerTitle { font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary); } .tm_dangerBody { margin-top: 8px; font-size: 12.5px; line-height: 1.6; color: var(--dsw-alias-label-secondary); } .tm_dangerActions { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; } .tm_dangerCancel, .tm_dangerOk { padding: 6px 14px; border-radius: 8px; font: inherit; font-size: 12.5px; cursor: pointer; } .tm_dangerCancel { border: 1px solid var(--dsw-alias-border-secondary); background: transparent; color: var(--dsw-alias-label-secondary); } .tm_dangerCancel:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } .tm_dangerOk { border: 1px solid rgba(242, 78, 78, 0.55); background: rgba(242, 78, 78, 0.16); color: #ff6b6b; } .tm_dangerOk:hover { background: rgba(242, 78, 78, 0.28); color: #ff8a8a; } .tm_statusRailGhost { visibility: hidden; } .tm_statusRailFloating { position: fixed; z-index: 20; pointer-events: none; } .tm_priorityHigh { --tm-priority: #f24e4e; } .tm_priorityMid { --tm-priority: #f5b22e; } .tm_priorityLow { --tm-priority: #4e9bf2; } .tm_priorityHigh, .tm_priorityMid, .tm_priorityLow { box-shadow: inset 4px 0 0 var(--tm-priority); } .tm_priorityChip { margin-left: auto; color: var(--tm-priority); background: color-mix(in srgb, var(--tm-priority) 16%, transparent); border: 1px solid color-mix(in srgb, var(--tm-priority) 46%, transparent); } .tm_pickerMask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); } .tm_picker { width: min(680px, calc(100vw - 48px)); max-height: min(720px, calc(100vh - 64px)); display: flex; flex-direction: column; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5); font-size: calc(13px + var(--tm-font-step, 0px)); } .tm_pickerHead, .tm_pickerFoot { display: flex; align-items: center; gap: 10px; padding: 12px 16px; flex: none; } .tm_pickerHead { border-bottom: 1px solid var(--dsw-alias-border-l1); } .tm_pickerFoot { border-top: 1px solid var(--dsw-alias-border-l1); } .tm_pickerTitle { font-weight: 600; flex: 1; } .tm_pickerClose { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 15px; } .tm_pickerTools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; flex: none; } .tm_pickerSearch { flex: 1; min-width: 160px; font: inherit; color: inherit; background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 6px 10px; outline: none; } .tm_pickerFilters { display: flex; gap: 4px; } .tm_pickerFilter, .tm_pickerCancel, .tm_pickerApply { font: inherit; color: var(--dsw-alias-label-secondary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; padding: 4px 12px; cursor: pointer; } .tm_pickerFilterOn { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.4)); background: var(--dsw-alias-interactive-bg-hover); } .tm_pickerApply { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.4)); font-weight: 600; } .tm_pickerBulk { display: flex; gap: 10px; } .tm_pickerLink { border: 0; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; font: inherit; text-decoration: underline; padding: 0; } .tm_pickerList { overflow-y: auto; padding: 0 16px 8px; flex: 1; min-height: 120px; } .tm_pickerEmpty { padding: 28px 0; text-align: center; color: var(--dsw-alias-label-secondary); } .tm_pickerGroupTitle { position: sticky; top: 0; padding: 8px 0 4px; font-weight: 600; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); } .tm_pickerRow { display: flex; align-items: center; gap: 10px; padding: 5px 4px; border-radius: 6px; cursor: pointer; } .tm_pickerRow:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_pickerRowTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tm_pickerTag { font-size: 0.85em; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); } .tm_pickerTime { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); min-width: 40px; text-align: right; } .tm_pickerAuto { display: flex; align-items: center; gap: 6px; flex: 1; color: var(--dsw-alias-label-secondary); } .tm_pickerCount { color: var(--dsw-alias-label-secondary); } .tm_cardChipArchived { color: var(--dsw-alias-label-secondary); border: 1px dashed var(--dsw-alias-border-l3, rgba(255, 255, 255, 0.35)); background: transparent; } .tm_cardHighlight { box-shadow: 0 0 0 2px #3b82f6, 0 0 20px rgba(59, 130, 246, 0.35) !important; transition: box-shadow 200ms ease; } .tm_reportBadge { display: inline-flex; align-items: center; gap: 2px; flex: none; max-width: 100%; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font: inherit; font-size: calc(10.5px + var(--tm-font-step, 0px)); line-height: 1.3; cursor: pointer; white-space: nowrap; } .tm_reportBadge:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3, var(--dsw-alias-border-l2)); } .tm_reportBadgeAlert { border-color: rgba(59, 130, 246, 0.45); background: rgba(59, 130, 246, 0.12); color: var(--dsw-alias-label-primary); } .tm_reportBadgeUnread { color: #2563eb; font-weight: 600; } .tm_reportBadgeUpdated { color: #d97706; font-weight: 600; } body[data-ds-dark-theme] .tm_reportBadgeUnread { color: #7cb3ff; } body[data-ds-dark-theme] .tm_reportBadgeUpdated { color: #fbbf24; } .tm_reportUnreadBtnActive { border-color: rgba(59, 130, 246, 0.55); color: #2563eb; background: rgba(59, 130, 246, 0.1); } body[data-ds-dark-theme] .tm_reportUnreadBtnActive { color: #8cc2ff; background: rgba(59, 130, 246, 0.18); } .tm_reportDrawer, .tm_reportUnreadPanel { position: absolute; top: 0; right: 0; bottom: 0; width: min(460px, 92vw); display: flex; flex-direction: column; background: var(--dsw-alias-bg-layer-1, #f7f8fa); color: var(--dsw-alias-label-primary, #1f2329); border-left: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08)); box-shadow: -8px 0 32px rgba(0, 0, 0, 0.14); z-index: 40; } body[data-ds-dark-theme] .tm_reportDrawer, body[data-ds-dark-theme] .tm_reportUnreadPanel { box-shadow: -10px 0 36px rgba(0, 0, 0, 0.52); } .tm_reportDrawerHead { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); flex: none; } .tm_reportDrawerTitleWrap { flex: 1; min-width: 0; } .tm_reportDrawerTitle { font-size: calc(15px + var(--tm-font-step, 0px)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tm_reportDrawerSub { font-size: calc(11.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); margin-top: 2px; } .tm_reportDrawerBody { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 14px; } .tm_reportDigestBox { padding: 10px 12px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l1); } .tm_reportDigestLabel { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); margin-bottom: 4px; } .tm_reportDigestText { font-size: calc(12.5px + var(--tm-font-step, 0px)); line-height: 1.5; color: var(--dsw-alias-label-secondary); white-space: pre-wrap; } .tm_reportError { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #dc2626; font-size: calc(12px + var(--tm-font-step, 0px)); } body[data-ds-dark-theme] .tm_reportError { color: #fca5a5; } .tm_reportSection { display: flex; flex-direction: column; gap: 8px; } .tm_reportSectionHead, .tm_reportSectionToggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(12px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-secondary); padding: 2px 0; } .tm_reportSectionToggle { border: 0; background: transparent; cursor: pointer; text-align: left; width: 100%; font-family: inherit; } .tm_reportSectionToggle:hover { color: var(--dsw-alias-label-primary); } .tm_reportSectionCount { font-size: calc(11px + var(--tm-font-step, 0px)); font-weight: 500; padding: 1px 7px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); } .tm_reportEmpty { padding: 10px 12px; border-radius: 8px; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); background: var(--dsw-alias-bg-layer-2); } .tm_reportList { display: flex; flex-direction: column; gap: 8px; } .tm_reportFamily { display: flex; flex-direction: column; gap: 6px; } .tm_reportFamilyOlderWrap { padding-left: 12px; border-left: 2px solid var(--dsw-alias-border-l2); display: flex; flex-direction: column; gap: 6px; } .tm_reportFamilyToggle { align-self: flex-start; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: calc(11.5px + var(--tm-font-step, 0px)); padding: 2px 4px; cursor: pointer; border-radius: 4px; } .tm_reportFamilyToggle:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_reportRow { padding: 10px 11px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); display: flex; flex-direction: column; gap: 6px; } .tm_reportRowOlder { background: var(--dsw-alias-bg-layer-2); } .tm_reportRowHighlight { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.28); } .tm_reportRowHead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; } .tm_reportRowName { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-primary); word-break: break-word; margin-right: auto; } .tm_reportStatusChip { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: calc(10.5px + var(--tm-font-step, 0px)); font-weight: 600; white-space: nowrap; } .tm_reportStatusUnread { background: rgba(59, 130, 246, 0.14); color: #2563eb; } .tm_reportStatusReading { background: rgba(139, 92, 246, 0.14); color: #7c3aed; } .tm_reportStatusRead { background: rgba(16, 185, 129, 0.14); color: #059669; } .tm_reportStatusUpdated { background: rgba(245, 158, 11, 0.16); color: #b45309; } body[data-ds-dark-theme] .tm_reportStatusUnread { color: #8cc2ff; } body[data-ds-dark-theme] .tm_reportStatusReading { color: #c4b5fd; } body[data-ds-dark-theme] .tm_reportStatusRead { color: #6ee7b7; } body[data-ds-dark-theme] .tm_reportStatusUpdated { color: #fcd34d; } .tm_reportTagChip { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px; font-size: calc(10px + var(--tm-font-step, 0px)); border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); } .tm_reportTagMissing { border-color: rgba(239, 68, 68, 0.45); color: #dc2626; } body[data-ds-dark-theme] .tm_reportTagMissing { color: #fca5a5; } .tm_reportRowMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); } .tm_reportRowFolder { color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); word-break: break-all; } .tm_reportRowSep { opacity: 0.5; } .tm_reportRowDesc { font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); line-height: 1.45; } .tm_reportRowMoved { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); font-style: italic; } .tm_reportChangedSections { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 7px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.25); font-size: calc(11px + var(--tm-font-step, 0px)); } .tm_reportChangedLabel { color: #b45309; font-weight: 600; } body[data-ds-dark-theme] .tm_reportChangedLabel { color: #fcd34d; } .tm_reportSectionChip { padding: 1px 6px; border-radius: 4px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); border: 1px solid var(--dsw-alias-border-l1); } .tm_reportNoteBox { font-size: calc(12px + var(--tm-font-step, 0px)); padding: 6px 8px; border-radius: 7px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); line-height: 1.45; } .tm_reportNoteLabel { color: var(--dsw-alias-label-secondary); font-weight: 600; } .tm_reportNoteEditor { display: flex; align-items: center; gap: 6px; } .tm_reportNoteInput { flex: 1; min-width: 0; font: inherit; font-size: calc(12px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; padding: 4px 8px; outline: none; } .tm_reportNoteInput:focus { border-color: #3b82f6; } .tm_reportRelinkBox { display: flex; flex-direction: column; gap: 6px; } .tm_reportRelinkCandidates { display: flex; flex-direction: column; gap: 4px; } .tm_reportRelinkCandidate { text-align: left; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; font-size: calc(11px + var(--tm-font-step, 0px)); cursor: pointer; word-break: break-all; } .tm_reportRelinkCandidate:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_reportActions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 2px; } .tm_reportActionBtn, .tm_reportActionBtnPrimary, .tm_reportMiniBtn, .tm_reportMiniBtnPrimary { font: inherit; font-size: calc(11px + var(--tm-font-step, 0px)); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; white-space: nowrap; } .tm_reportActionBtn:hover, .tm_reportMiniBtn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); } .tm_reportActionBtnPrimary, .tm_reportMiniBtnPrimary { background: #2563eb; border-color: #2563eb; color: #ffffff; } .tm_reportActionBtnPrimary:hover, .tm_reportMiniBtnPrimary:hover { background: #1d4ed8; } .tm_reportActionBtn:disabled, .tm_reportActionBtnPrimary:disabled, .tm_reportMiniBtn:disabled, .tm_reportMiniBtnPrimary:disabled { opacity: 0.45; cursor: default; } .tm_reportExcludeWrap { position: relative; display: inline-flex; } .tm_reportExcludeMenu { position: absolute; bottom: calc(100% + 4px); left: 0; display: flex; flex-direction: column; min-width: 112px; padding: 4px; border-radius: 8px; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); z-index: 50; } .tm_reportExcludeOpt { text-align: left; padding: 5px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: calc(11.5px + var(--tm-font-step, 0px)); cursor: pointer; white-space: nowrap; } .tm_reportExcludeOpt:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_reportExcludeRules { display: flex; flex-direction: column; gap: 5px; } .tm_reportExcludeRuleRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; border-radius: 7px; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l1); } .tm_reportExcludeRuleText { font-size: calc(11.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); word-break: break-all; } .tm_reportUnreadConv { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); display: flex; flex-direction: column; gap: 6px; } .tm_reportUnreadConvHead { display: flex; align-items: center; gap: 8px; } .tm_reportUnreadConvTitle { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; min-width: 0; border: 0; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; padding: 0; text-align: left; cursor: pointer; } .tm_reportUnreadConvName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tm_reportUnreadConvTitle:hover { color: #2563eb; } body[data-ds-dark-theme] .tm_reportUnreadConvTitle:hover { color: #8cc2ff; } .tm_reportUnreadFileList { display: flex; flex-direction: column; gap: 4px; } .tm_reportUnreadFileRow { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 7px; border: 0; border-radius: 6px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; font-size: calc(12px + var(--tm-font-step, 0px)); text-align: left; cursor: pointer; } .tm_reportUnreadFileRow:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_reportUnreadFileName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tm_reportUnreadFileDate { font-size: calc(10.5px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); flex: none; } .tm_reportSearchSection { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; gap: 6px; } .tm_reportSearchHead { font-size: calc(11.5px + var(--tm-font-step, 0px)); font-weight: 600; color: var(--dsw-alias-label-secondary); padding: 0 2px; } .tm_reportSearchHit { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; } .tm_reportSearchHit:hover { background: var(--dsw-alias-interactive-bg-hover); } .tm_reportSearchHitTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .tm_reportSearchHitName { font-size: calc(13px + var(--tm-font-step, 0px)); font-weight: 600; } .tm_reportSearchHitDate { font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); flex: none; } .tm_reportSearchHitMeta { display: flex; align-items: center; gap: 5px; font-size: calc(11px + var(--tm-font-step, 0px)); color: var(--dsw-alias-label-secondary); }`;
 if (typeof document !== "undefined") {
   const __selector = "style[data-plugin-css=" + JSON.stringify(__tagId) + "]";
   if (document.querySelector(__selector) === null) {
@@ -1650,7 +2084,7 @@ if (typeof document !== "undefined") {
     document.head.appendChild(__tag);
   }
 }
-var talk_pages_default = { "backButton": "tm_backButton", "batchAction": "tm_batchAction", "batchBar": "tm_batchBar", "batchCount": "tm_batchCount", "batchDanger": "tm_batchDanger", "batchSpace": "tm_batchSpace", "canvas": "tm_canvas", "canvasConnecting": "tm_canvasConnecting", "card": "tm_card", "cardBadgeDone": "tm_cardBadgeDone", "cardBadgeWaiting": "tm_cardBadgeWaiting", "cardChip": "tm_cardChip", "cardChipArchived": "tm_cardChipArchived", "cardChipDone": "tm_cardChipDone", "cardChipDraft": "tm_cardChipDraft", "cardChipError": "tm_cardChipError", "cardChipInterrupted": "tm_cardChipInterrupted", "cardChipRunning": "tm_cardChipRunning", "cardChipWaiting": "tm_cardChipWaiting", "cardFooter": "tm_cardFooter", "cardGhost": "tm_cardGhost", "cardHandle": "tm_cardHandle", "cardLampDone": "tm_cardLampDone", "cardLampError": "tm_cardLampError", "cardLampRunning": "tm_cardLampRunning", "cardLampWaiting": "tm_cardLampWaiting", "cardLinkChip": "tm_cardLinkChip", "cardLinks": "tm_cardLinks", "cardNext": "tm_cardNext", "cardNextLabel": "tm_cardNextLabel", "cardNextText": "tm_cardNextText", "cardPin": "tm_cardPin", "cardQuiet": "tm_cardQuiet", "cardRefresh": "tm_cardRefresh", "cardRefreshBusy": "tm_cardRefreshBusy", "cardRemove": "tm_cardRemove", "cardReticle": "tm_cardReticle", "cardSelected": "tm_cardSelected", "cardStale": "tm_cardStale", "cardSummary": "tm_cardSummary", "cardTime": "tm_cardTime", "cardTitle": "tm_cardTitle", "cardTop": "tm_cardTop", "closeButton": "tm_closeButton", "colorSwatch": "tm_colorSwatch", "colorSwatchClear": "tm_colorSwatchClear", "colorToolbar": "tm_colorToolbar", "colorToolbarLabel": "tm_colorToolbarLabel", "dangerActions": "tm_dangerActions", "dangerBackdrop": "tm_dangerBackdrop", "dangerBody": "tm_dangerBody", "dangerCancel": "tm_dangerCancel", "dangerDialog": "tm_dangerDialog", "dangerOk": "tm_dangerOk", "dangerTitle": "tm_dangerTitle", "dialogBackdrop": "tm_dialogBackdrop", "digestActions": "tm_digestActions", "digestDialog": "tm_digestDialog", "digestDialogFrom": "tm_digestDialogFrom", "digestDialogHead": "tm_digestDialogHead", "digestDialogTitle": "tm_digestDialogTitle", "digestEmpty": "tm_digestEmpty", "digestLabel": "tm_digestLabel", "digestText": "tm_digestText", "drawer": "tm_drawer", "drawerAgentChip": "tm_drawerAgentChip", "drawerAgentChipSub": "tm_drawerAgentChipSub", "drawerBackdrop": "tm_drawerBackdrop", "drawerBackdropOut": "tm_drawerBackdropOut", "drawerCard": "tm_drawerCard", "drawerClose": "tm_drawerClose", "drawerCount": "tm_drawerCount", "drawerEmpty": "tm_drawerEmpty", "drawerHead": "tm_drawerHead", "drawerHint": "tm_drawerHint", "drawerHit": "tm_drawerHit", "drawerHitBlock": "tm_drawerHitBlock", "drawerHitHead": "tm_drawerHitHead", "drawerHitLine": "tm_drawerHitLine", "drawerHitMore": "tm_drawerHitMore", "drawerHitTitle": "tm_drawerHitTitle", "drawerHits": "tm_drawerHits", "drawerHitsHead": "tm_drawerHitsHead", "drawerOut": "tm_drawerOut", "drawerRoleChip": "tm_drawerRoleChip", "drawerScroll": "tm_drawerScroll", "drawerScrollSensor": "tm_drawerScrollSensor", "drawerSearch": "tm_drawerSearch", "drawerSearchError": "tm_drawerSearchError", "drawerSearchGo": "tm_drawerSearchGo", "drawerSearchRow": "tm_drawerSearchRow", "drawerSearchState": "tm_drawerSearchState", "drawerSpace": "tm_drawerSpace", "drawerTitle": "tm_drawerTitle", "drawerWires": "tm_drawerWires", "emptyHint": "tm_emptyHint", "fontButton": "tm_fontButton", "fontGlyphLarge": "tm_fontGlyphLarge", "fontGlyphSmall": "tm_fontGlyphSmall", "fontGroup": "tm_fontGroup", "fontReset": "tm_fontReset", "fontSign": "tm_fontSign", "globalSearch": "tm_globalSearch", "globalSearchBackdrop": "tm_globalSearchBackdrop", "globalSearchBody": "tm_globalSearchBody", "globalSearchButton": "tm_globalSearchButton", "globalSearchHead": "tm_globalSearchHead", "globalSearchInput": "tm_globalSearchInput", "globalSearchPanel": "tm_globalSearchPanel", "globalSearchTitle": "tm_globalSearchTitle", "header": "tm_header", "headerSpace": "tm_headerSpace", "hitMark": "tm_hitMark", "langButton": "tm_langButton", "menu": "tm_menu", "menuEmpty": "tm_menuEmpty", "menuError": "tm_menuError", "menuHint": "tm_menuHint", "menuIcon": "tm_menuIcon", "menuItem": "tm_menuItem", "menuItemDanger": "tm_menuItemDanger", "menuPreview": "tm_menuPreview", "menuSearch": "tm_menuSearch", "menuTitle": "tm_menuTitle", "pageAction": "tm_pageAction", "pageActionOn": "tm_pageActionOn", "pageTab": "tm_pageTab", "pageTabActive": "tm_pageTabActive", "pageTabCount": "tm_pageTabCount", "pageTabScroll": "tm_pageTabScroll", "pageTabTitle": "tm_pageTabTitle", "pageTabs": "tm_pageTabs", "pageTabsSpace": "tm_pageTabsSpace", "panel": "tm_panel", "peek": "tm_peek", "peekHint": "tm_peekHint", "peekLine": "tm_peekLine", "peekTitle": "tm_peekTitle", "pickBox": "tm_pickBox", "pickBoxChecked": "tm_pickBoxChecked", "picker": "tm_picker", "pickerApply": "tm_pickerApply", "pickerAuto": "tm_pickerAuto", "pickerBulk": "tm_pickerBulk", "pickerCancel": "tm_pickerCancel", "pickerClose": "tm_pickerClose", "pickerCount": "tm_pickerCount", "pickerEmpty": "tm_pickerEmpty", "pickerFilter": "tm_pickerFilter", "pickerFilterOn": "tm_pickerFilterOn", "pickerFilters": "tm_pickerFilters", "pickerFoot": "tm_pickerFoot", "pickerGroupTitle": "tm_pickerGroupTitle", "pickerHead": "tm_pickerHead", "pickerLink": "tm_pickerLink", "pickerList": "tm_pickerList", "pickerMask": "tm_pickerMask", "pickerRow": "tm_pickerRow", "pickerRowTitle": "tm_pickerRowTitle", "pickerSearch": "tm_pickerSearch", "pickerTag": "tm_pickerTag", "pickerTime": "tm_pickerTime", "pickerTitle": "tm_pickerTitle", "pickerTools": "tm_pickerTools", "priorityChip": "tm_priorityChip", "priorityHigh": "tm_priorityHigh", "priorityLow": "tm_priorityLow", "priorityMid": "tm_priorityMid", "reactFlowNodeEnter": "tm_reactFlowNodeEnter", "renameActions": "tm_renameActions", "renameBackdrop": "tm_renameBackdrop", "renameButton": "tm_renameButton", "renameDialog": "tm_renameDialog", "renameError": "tm_renameError", "renameHeading": "tm_renameHeading", "renameInput": "tm_renameInput", "renamePrimary": "tm_renamePrimary", "runningDot": "tm_runningDot", "searchInlineLoading": "tm_searchInlineLoading", "searchLoading": "tm_searchLoading", "searchLoadingBar": "tm_searchLoadingBar", "searchSkeletonLine": "tm_searchSkeletonLine", "searchSkeletonRow": "tm_searchSkeletonRow", "searchSkeletonTitle": "tm_searchSkeletonTitle", "snippetCode": "tm_snippetCode", "snippetLink": "tm_snippetLink", "spawnActions": "tm_spawnActions", "spawnBtnGhost": "tm_spawnBtnGhost", "spawnBtnPrimary": "tm_spawnBtnPrimary", "spawnError": "tm_spawnError", "spawnFrom": "tm_spawnFrom", "spawnHeading": "tm_spawnHeading", "spawnHint": "tm_spawnHint", "spawnModeActive": "tm_spawnModeActive", "spawnModeBtn": "tm_spawnModeBtn", "spawnModes": "tm_spawnModes", "spawnPanel": "tm_spawnPanel", "spawnTextarea": "tm_spawnTextarea", "stackBadge": "tm_stackBadge", "stackBadgeBusy": "tm_stackBadgeBusy", "stackCell": "tm_stackCell", "stackFace": "tm_stackFace", "stackFaceTitle": "tm_stackFaceTitle", "stackSheetBack": "tm_stackSheetBack", "stackSheetMid": "tm_stackSheetMid", "statusRail": "tm_statusRail", "statusRailCard": "tm_statusRailCard", "statusRailCardDragging": "tm_statusRailCardDragging", "statusRailCount": "tm_statusRailCount", "statusRailEmpty": "tm_statusRailEmpty", "statusRailFloating": "tm_statusRailFloating", "statusRailGhost": "tm_statusRailGhost", "statusRailHead": "tm_statusRailHead", "statusRailList": "tm_statusRailList", "statusRailPanel": "tm_statusRailPanel", "statusRailSlot": "tm_statusRailSlot", "statusRailSlotFloating": "tm_statusRailSlotFloating", "statusRailTab": "tm_statusRailTab", "statusRailTabCount": "tm_statusRailTabCount", "statusRailTitle": "tm_statusRailTitle", "toast": "tm_toast", "toggleButton": "tm_toggleButton", "toggleButtonActive": "tm_toggleButtonActive", "toggleIcon": "tm_toggleIcon", "toggleLabel": "tm_toggleLabel", "toggleRow": "tm_toggleRow", "wsFrame": "tm_wsFrame", "wsFrameBlocked": "tm_wsFrameBlocked", "wsFrameCount": "tm_wsFrameCount", "wsFrameEdge": "tm_wsFrameEdge", "wsFrameHidden": "tm_wsFrameHidden", "wsFrameLabel": "tm_wsFrameLabel", "wsFrameResize": "tm_wsFrameResize", "wsFrameResizeE": "tm_wsFrameResizeE", "wsFrameResizeN": "tm_wsFrameResizeN", "wsFrameResizeNe": "tm_wsFrameResizeNe", "wsFrameResizeNw": "tm_wsFrameResizeNw", "wsFrameResizeS": "tm_wsFrameResizeS", "wsFrameResizeSe": "tm_wsFrameResizeSe", "wsFrameResizeSw": "tm_wsFrameResizeSw", "wsFrameResizeW": "tm_wsFrameResizeW", "wsFrameSelected": "tm_wsFrameSelected", "zoomResetLabel": "tm_zoomResetLabel" };
+var talk_pages_default = { "backButton": "tm_backButton", "batchAction": "tm_batchAction", "batchBar": "tm_batchBar", "batchCount": "tm_batchCount", "batchDanger": "tm_batchDanger", "batchSpace": "tm_batchSpace", "canvas": "tm_canvas", "canvasConnecting": "tm_canvasConnecting", "card": "tm_card", "cardBadgeDone": "tm_cardBadgeDone", "cardBadgeWaiting": "tm_cardBadgeWaiting", "cardChip": "tm_cardChip", "cardChipArchived": "tm_cardChipArchived", "cardChipDone": "tm_cardChipDone", "cardChipDraft": "tm_cardChipDraft", "cardChipError": "tm_cardChipError", "cardChipInterrupted": "tm_cardChipInterrupted", "cardChipRunning": "tm_cardChipRunning", "cardChipWaiting": "tm_cardChipWaiting", "cardFooter": "tm_cardFooter", "cardGhost": "tm_cardGhost", "cardHandle": "tm_cardHandle", "cardHighlight": "tm_cardHighlight", "cardLampDone": "tm_cardLampDone", "cardLampError": "tm_cardLampError", "cardLampRunning": "tm_cardLampRunning", "cardLampWaiting": "tm_cardLampWaiting", "cardLinkChip": "tm_cardLinkChip", "cardLinks": "tm_cardLinks", "cardNext": "tm_cardNext", "cardNextLabel": "tm_cardNextLabel", "cardNextText": "tm_cardNextText", "cardPin": "tm_cardPin", "cardQuiet": "tm_cardQuiet", "cardRefresh": "tm_cardRefresh", "cardRefreshBusy": "tm_cardRefreshBusy", "cardRemove": "tm_cardRemove", "cardReticle": "tm_cardReticle", "cardSelected": "tm_cardSelected", "cardStale": "tm_cardStale", "cardSummary": "tm_cardSummary", "cardTime": "tm_cardTime", "cardTitle": "tm_cardTitle", "cardTop": "tm_cardTop", "closeButton": "tm_closeButton", "colorSwatch": "tm_colorSwatch", "colorSwatchClear": "tm_colorSwatchClear", "colorToolbar": "tm_colorToolbar", "colorToolbarLabel": "tm_colorToolbarLabel", "dangerActions": "tm_dangerActions", "dangerBackdrop": "tm_dangerBackdrop", "dangerBody": "tm_dangerBody", "dangerCancel": "tm_dangerCancel", "dangerDialog": "tm_dangerDialog", "dangerOk": "tm_dangerOk", "dangerTitle": "tm_dangerTitle", "dialogBackdrop": "tm_dialogBackdrop", "digestActions": "tm_digestActions", "digestDialog": "tm_digestDialog", "digestDialogFrom": "tm_digestDialogFrom", "digestDialogHead": "tm_digestDialogHead", "digestDialogTitle": "tm_digestDialogTitle", "digestEmpty": "tm_digestEmpty", "digestLabel": "tm_digestLabel", "digestText": "tm_digestText", "drawer": "tm_drawer", "drawerAgentChip": "tm_drawerAgentChip", "drawerAgentChipSub": "tm_drawerAgentChipSub", "drawerBackdrop": "tm_drawerBackdrop", "drawerBackdropOut": "tm_drawerBackdropOut", "drawerCard": "tm_drawerCard", "drawerClose": "tm_drawerClose", "drawerCount": "tm_drawerCount", "drawerEmpty": "tm_drawerEmpty", "drawerHead": "tm_drawerHead", "drawerHint": "tm_drawerHint", "drawerHit": "tm_drawerHit", "drawerHitBlock": "tm_drawerHitBlock", "drawerHitHead": "tm_drawerHitHead", "drawerHitLine": "tm_drawerHitLine", "drawerHitMore": "tm_drawerHitMore", "drawerHitTitle": "tm_drawerHitTitle", "drawerHits": "tm_drawerHits", "drawerHitsHead": "tm_drawerHitsHead", "drawerOut": "tm_drawerOut", "drawerRoleChip": "tm_drawerRoleChip", "drawerScroll": "tm_drawerScroll", "drawerScrollSensor": "tm_drawerScrollSensor", "drawerSearch": "tm_drawerSearch", "drawerSearchError": "tm_drawerSearchError", "drawerSearchGo": "tm_drawerSearchGo", "drawerSearchRow": "tm_drawerSearchRow", "drawerSearchState": "tm_drawerSearchState", "drawerSpace": "tm_drawerSpace", "drawerTitle": "tm_drawerTitle", "drawerWires": "tm_drawerWires", "emptyHint": "tm_emptyHint", "fontButton": "tm_fontButton", "fontGlyphLarge": "tm_fontGlyphLarge", "fontGlyphSmall": "tm_fontGlyphSmall", "fontGroup": "tm_fontGroup", "fontReset": "tm_fontReset", "fontSign": "tm_fontSign", "globalSearch": "tm_globalSearch", "globalSearchBackdrop": "tm_globalSearchBackdrop", "globalSearchBody": "tm_globalSearchBody", "globalSearchButton": "tm_globalSearchButton", "globalSearchHead": "tm_globalSearchHead", "globalSearchInput": "tm_globalSearchInput", "globalSearchPanel": "tm_globalSearchPanel", "globalSearchTitle": "tm_globalSearchTitle", "header": "tm_header", "headerSpace": "tm_headerSpace", "hitMark": "tm_hitMark", "langButton": "tm_langButton", "menu": "tm_menu", "menuEmpty": "tm_menuEmpty", "menuError": "tm_menuError", "menuHint": "tm_menuHint", "menuIcon": "tm_menuIcon", "menuItem": "tm_menuItem", "menuItemDanger": "tm_menuItemDanger", "menuPreview": "tm_menuPreview", "menuSearch": "tm_menuSearch", "menuTitle": "tm_menuTitle", "pageAction": "tm_pageAction", "pageActionOn": "tm_pageActionOn", "pageTab": "tm_pageTab", "pageTabActive": "tm_pageTabActive", "pageTabCount": "tm_pageTabCount", "pageTabScroll": "tm_pageTabScroll", "pageTabTitle": "tm_pageTabTitle", "pageTabs": "tm_pageTabs", "pageTabsSpace": "tm_pageTabsSpace", "panel": "tm_panel", "peek": "tm_peek", "peekHint": "tm_peekHint", "peekLine": "tm_peekLine", "peekTitle": "tm_peekTitle", "pickBox": "tm_pickBox", "pickBoxChecked": "tm_pickBoxChecked", "picker": "tm_picker", "pickerApply": "tm_pickerApply", "pickerAuto": "tm_pickerAuto", "pickerBulk": "tm_pickerBulk", "pickerCancel": "tm_pickerCancel", "pickerClose": "tm_pickerClose", "pickerCount": "tm_pickerCount", "pickerEmpty": "tm_pickerEmpty", "pickerFilter": "tm_pickerFilter", "pickerFilterOn": "tm_pickerFilterOn", "pickerFilters": "tm_pickerFilters", "pickerFoot": "tm_pickerFoot", "pickerGroupTitle": "tm_pickerGroupTitle", "pickerHead": "tm_pickerHead", "pickerLink": "tm_pickerLink", "pickerList": "tm_pickerList", "pickerMask": "tm_pickerMask", "pickerRow": "tm_pickerRow", "pickerRowTitle": "tm_pickerRowTitle", "pickerSearch": "tm_pickerSearch", "pickerTag": "tm_pickerTag", "pickerTime": "tm_pickerTime", "pickerTitle": "tm_pickerTitle", "pickerTools": "tm_pickerTools", "priorityChip": "tm_priorityChip", "priorityHigh": "tm_priorityHigh", "priorityLow": "tm_priorityLow", "priorityMid": "tm_priorityMid", "reactFlowNodeEnter": "tm_reactFlowNodeEnter", "renameActions": "tm_renameActions", "renameBackdrop": "tm_renameBackdrop", "renameButton": "tm_renameButton", "renameDialog": "tm_renameDialog", "renameError": "tm_renameError", "renameHeading": "tm_renameHeading", "renameInput": "tm_renameInput", "renamePrimary": "tm_renamePrimary", "reportActionBtn": "tm_reportActionBtn", "reportActionBtnPrimary": "tm_reportActionBtnPrimary", "reportActions": "tm_reportActions", "reportBadge": "tm_reportBadge", "reportBadgeAlert": "tm_reportBadgeAlert", "reportBadgeUnread": "tm_reportBadgeUnread", "reportBadgeUpdated": "tm_reportBadgeUpdated", "reportChangedLabel": "tm_reportChangedLabel", "reportChangedSections": "tm_reportChangedSections", "reportDigestBox": "tm_reportDigestBox", "reportDigestLabel": "tm_reportDigestLabel", "reportDigestText": "tm_reportDigestText", "reportDrawer": "tm_reportDrawer", "reportDrawerBody": "tm_reportDrawerBody", "reportDrawerHead": "tm_reportDrawerHead", "reportDrawerSub": "tm_reportDrawerSub", "reportDrawerTitle": "tm_reportDrawerTitle", "reportDrawerTitleWrap": "tm_reportDrawerTitleWrap", "reportEmpty": "tm_reportEmpty", "reportError": "tm_reportError", "reportExcludeMenu": "tm_reportExcludeMenu", "reportExcludeOpt": "tm_reportExcludeOpt", "reportExcludeRuleRow": "tm_reportExcludeRuleRow", "reportExcludeRuleText": "tm_reportExcludeRuleText", "reportExcludeRules": "tm_reportExcludeRules", "reportExcludeWrap": "tm_reportExcludeWrap", "reportFamily": "tm_reportFamily", "reportFamilyOlderWrap": "tm_reportFamilyOlderWrap", "reportFamilyToggle": "tm_reportFamilyToggle", "reportList": "tm_reportList", "reportMiniBtn": "tm_reportMiniBtn", "reportMiniBtnPrimary": "tm_reportMiniBtnPrimary", "reportNoteBox": "tm_reportNoteBox", "reportNoteEditor": "tm_reportNoteEditor", "reportNoteInput": "tm_reportNoteInput", "reportNoteLabel": "tm_reportNoteLabel", "reportRelinkBox": "tm_reportRelinkBox", "reportRelinkCandidate": "tm_reportRelinkCandidate", "reportRelinkCandidates": "tm_reportRelinkCandidates", "reportRow": "tm_reportRow", "reportRowDesc": "tm_reportRowDesc", "reportRowFolder": "tm_reportRowFolder", "reportRowHead": "tm_reportRowHead", "reportRowHighlight": "tm_reportRowHighlight", "reportRowMeta": "tm_reportRowMeta", "reportRowMoved": "tm_reportRowMoved", "reportRowName": "tm_reportRowName", "reportRowOlder": "tm_reportRowOlder", "reportRowSep": "tm_reportRowSep", "reportSearchHead": "tm_reportSearchHead", "reportSearchHit": "tm_reportSearchHit", "reportSearchHitDate": "tm_reportSearchHitDate", "reportSearchHitMeta": "tm_reportSearchHitMeta", "reportSearchHitName": "tm_reportSearchHitName", "reportSearchHitTop": "tm_reportSearchHitTop", "reportSearchSection": "tm_reportSearchSection", "reportSection": "tm_reportSection", "reportSectionChip": "tm_reportSectionChip", "reportSectionCount": "tm_reportSectionCount", "reportSectionHead": "tm_reportSectionHead", "reportSectionToggle": "tm_reportSectionToggle", "reportStatusChip": "tm_reportStatusChip", "reportStatusRead": "tm_reportStatusRead", "reportStatusReading": "tm_reportStatusReading", "reportStatusUnread": "tm_reportStatusUnread", "reportStatusUpdated": "tm_reportStatusUpdated", "reportTagChip": "tm_reportTagChip", "reportTagMissing": "tm_reportTagMissing", "reportUnreadBtnActive": "tm_reportUnreadBtnActive", "reportUnreadConv": "tm_reportUnreadConv", "reportUnreadConvHead": "tm_reportUnreadConvHead", "reportUnreadConvName": "tm_reportUnreadConvName", "reportUnreadConvTitle": "tm_reportUnreadConvTitle", "reportUnreadFileDate": "tm_reportUnreadFileDate", "reportUnreadFileList": "tm_reportUnreadFileList", "reportUnreadFileName": "tm_reportUnreadFileName", "reportUnreadFileRow": "tm_reportUnreadFileRow", "reportUnreadPanel": "tm_reportUnreadPanel", "runningDot": "tm_runningDot", "searchInlineLoading": "tm_searchInlineLoading", "searchLoading": "tm_searchLoading", "searchLoadingBar": "tm_searchLoadingBar", "searchSkeletonLine": "tm_searchSkeletonLine", "searchSkeletonRow": "tm_searchSkeletonRow", "searchSkeletonTitle": "tm_searchSkeletonTitle", "snippetCode": "tm_snippetCode", "snippetLink": "tm_snippetLink", "spawnActions": "tm_spawnActions", "spawnBtnGhost": "tm_spawnBtnGhost", "spawnBtnPrimary": "tm_spawnBtnPrimary", "spawnError": "tm_spawnError", "spawnFrom": "tm_spawnFrom", "spawnHeading": "tm_spawnHeading", "spawnHint": "tm_spawnHint", "spawnModeActive": "tm_spawnModeActive", "spawnModeBtn": "tm_spawnModeBtn", "spawnModes": "tm_spawnModes", "spawnPanel": "tm_spawnPanel", "spawnTextarea": "tm_spawnTextarea", "stackBadge": "tm_stackBadge", "stackBadgeBusy": "tm_stackBadgeBusy", "stackCell": "tm_stackCell", "stackFace": "tm_stackFace", "stackFaceTitle": "tm_stackFaceTitle", "stackSheetBack": "tm_stackSheetBack", "stackSheetMid": "tm_stackSheetMid", "statusRail": "tm_statusRail", "statusRailCard": "tm_statusRailCard", "statusRailCardDragging": "tm_statusRailCardDragging", "statusRailCount": "tm_statusRailCount", "statusRailEmpty": "tm_statusRailEmpty", "statusRailFloating": "tm_statusRailFloating", "statusRailGhost": "tm_statusRailGhost", "statusRailHead": "tm_statusRailHead", "statusRailList": "tm_statusRailList", "statusRailPanel": "tm_statusRailPanel", "statusRailSlot": "tm_statusRailSlot", "statusRailSlotFloating": "tm_statusRailSlotFloating", "statusRailTab": "tm_statusRailTab", "statusRailTabCount": "tm_statusRailTabCount", "statusRailTitle": "tm_statusRailTitle", "toast": "tm_toast", "toggleButton": "tm_toggleButton", "toggleButtonActive": "tm_toggleButtonActive", "toggleIcon": "tm_toggleIcon", "toggleLabel": "tm_toggleLabel", "toggleRow": "tm_toggleRow", "wsFrame": "tm_wsFrame", "wsFrameBlocked": "tm_wsFrameBlocked", "wsFrameCount": "tm_wsFrameCount", "wsFrameEdge": "tm_wsFrameEdge", "wsFrameHidden": "tm_wsFrameHidden", "wsFrameLabel": "tm_wsFrameLabel", "wsFrameResize": "tm_wsFrameResize", "wsFrameResizeE": "tm_wsFrameResizeE", "wsFrameResizeN": "tm_wsFrameResizeN", "wsFrameResizeNe": "tm_wsFrameResizeNe", "wsFrameResizeNw": "tm_wsFrameResizeNw", "wsFrameResizeS": "tm_wsFrameResizeS", "wsFrameResizeSe": "tm_wsFrameResizeSe", "wsFrameResizeSw": "tm_wsFrameResizeSw", "wsFrameResizeW": "tm_wsFrameResizeW", "wsFrameSelected": "tm_wsFrameSelected", "zoomResetLabel": "tm_zoomResetLabel" };
 
 // src/client/markdown-inline.tsx
 var import_jsx_runtime = require("react/jsx-runtime");
@@ -1759,6 +2193,222 @@ function SearchResults(props) {
   ] });
 }
 
+// src/client/canvas-actions.ts
+var canvasActions = {
+  /** Set by MapCanvas on mount, cleared on unmount. */
+  setCreateBox(action) {
+    createBoxAction = action;
+  },
+  /** Create a box at the centre of the current viewport (no-op before mount). */
+  createBox() {
+    createBoxAction?.();
+  },
+  /** Set by MapCanvas on mount, cleared on unmount. */
+  setFocusCard(action) {
+    focusCardAction = action;
+  },
+  /** Highlight a card (switching to its page if needed). */
+  focusCard(cardId) {
+    focusCardAction?.(cardId);
+  },
+  /** Set by MapOverlay on mount, cleared on unmount. */
+  setToast(action) {
+    toastAction = action;
+  },
+  /** Show a transient toast inside the map panel. */
+  toast(message) {
+    toastAction?.(message);
+  },
+  available() {
+    return createBoxAction !== void 0;
+  }
+};
+var createBoxAction;
+var focusCardAction;
+var toastAction;
+
+// src/client/draft-watch.ts
+var STORE_PREFIX = "dsh.conversation.";
+function draftTextOf(value2) {
+  if (typeof value2 === "string") return value2;
+  if (value2 !== null && typeof value2 === "object") {
+    const text = value2.text;
+    if (typeof text === "string") return text;
+  }
+  return "";
+}
+var snapshot3 = /* @__PURE__ */ new Set();
+var listeners5 = /* @__PURE__ */ new Set();
+function publish2(next) {
+  snapshot3 = next;
+  for (const listener of listeners5) listener();
+}
+function sameSet(a, b) {
+  if (a.size !== b.size) return false;
+  for (const value2 of a) if (!b.has(value2)) return false;
+  return true;
+}
+function readDraftSessions() {
+  const out = /* @__PURE__ */ new Set();
+  if (typeof localStorage === "undefined") return out;
+  for (let index2 = 0; index2 < localStorage.length; index2 += 1) {
+    const key = localStorage.key(index2);
+    if (key === null || !key.startsWith(STORE_PREFIX)) continue;
+    const sessionId = key.slice(STORE_PREFIX.length);
+    if (sessionId === "") continue;
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null) continue;
+      const stored = JSON.parse(raw);
+      const draft = stored !== null && typeof stored === "object" ? stored.draft : void 0;
+      if (draftTextOf(draft).trim() !== "") out.add(sessionId);
+    } catch {
+    }
+  }
+  return out;
+}
+var draftWatch = {
+  getSnapshot() {
+    return snapshot3;
+  },
+  subscribe(listener) {
+    listeners5.add(listener);
+    return () => {
+      listeners5.delete(listener);
+    };
+  },
+  /** Re-read the store; publishes only when the set actually changed. */
+  refresh() {
+    const next = readDraftSessions();
+    if (!sameSet(next, snapshot3)) publish2(next);
+  }
+};
+
+// src/client/report-actions.ts
+var CONVERSATION_PREFIX = "dsh.conversation.";
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+function formatDateTime(ms) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function formatMonthDay(ms) {
+  const d = new Date(ms);
+  return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+function parentFolderRule(rel) {
+  if (rel === null) return null;
+  const normalized = rel.replace(/\\/g, "/");
+  const idx = normalized.lastIndexOf("/");
+  if (idx <= 0) return null;
+  return normalized.slice(0, idx + 1);
+}
+function displayFolder(entry) {
+  if (entry.rel !== null) {
+    const normalized2 = entry.rel.replace(/\\/g, "/");
+    const idx2 = normalized2.lastIndexOf("/");
+    return idx2 < 0 ? "./" : normalized2.slice(0, idx2 + 1);
+  }
+  const normalized = entry.path.replace(/\\/g, "/");
+  const idx = normalized.lastIndexOf("/");
+  return idx < 0 ? entry.path : normalized.slice(0, idx + 1);
+}
+function askTargetSession(entry, cardSessionIds) {
+  const lastBy = entry.lastChangeBy.sessionId;
+  if (lastBy !== null && cardSessionIds.has(lastBy)) return lastBy;
+  return entry.owner.sessionId;
+}
+function buildAskReportText(entry) {
+  const pathLabel = entry.rel ?? entry.path;
+  const base = t("report.askDraft", {
+    name: entry.name,
+    rel: pathLabel,
+    time: formatDateTime(entry.modifiedAt)
+  });
+  const note = entry.note?.trim() ?? "";
+  if (note === "") return base;
+  return `${base}
+${t("report.askNoteLine", { note })}`;
+}
+function writeConversationDraft(sessionId, text) {
+  if (typeof localStorage === "undefined") return;
+  const key = `${CONVERSATION_PREFIX}${sessionId}`;
+  let stored = {};
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        stored = { ...parsed };
+      }
+    }
+  } catch {
+    stored = {};
+  }
+  const prevDraft = stored["draft"];
+  let nextDraft;
+  if (typeof prevDraft === "string") {
+    nextDraft = prevDraft.trim() === "" ? text : `${prevDraft}
+
+${text}`;
+  } else if (prevDraft !== null && typeof prevDraft === "object" && !Array.isArray(prevDraft)) {
+    const draftObj = prevDraft;
+    const prevText = typeof draftObj["text"] === "string" ? draftObj["text"] : "";
+    const nextText = prevText.trim() === "" ? text : `${prevText}
+
+${text}`;
+    nextDraft = { ...draftObj, text: nextText };
+  } else {
+    nextDraft = text;
+  }
+  stored["draft"] = nextDraft;
+  localStorage.setItem(key, JSON.stringify(stored));
+  draftWatch.refresh();
+}
+function askReportInSession(entry, cardSessionIds, onToast) {
+  const target = askTargetSession(entry, cardSessionIds);
+  const text = buildAskReportText(entry);
+  writeConversationDraft(target, text);
+  openSessionInUi(target);
+  try {
+    void navigator.clipboard?.writeText(text)?.catch(() => {
+    });
+  } catch {
+  }
+  onToast?.(t("report.toast.asked"));
+  return target;
+}
+function groupVersionFamilies(entries) {
+  const byFamily = /* @__PURE__ */ new Map();
+  const seenFamily = /* @__PURE__ */ new Set();
+  const result = [];
+  const compareNewest = (a, b) => b.modifiedAt - a.modifiedAt || b.firstSeenAt - a.firstSeenAt;
+  for (const entry of entries) {
+    if (entry.family === void 0 || entry.family === "") {
+      result.push({ key: `file:${entry.path}`, newest: entry, older: [] });
+      continue;
+    }
+    const list = byFamily.get(entry.family);
+    if (list === void 0) {
+      byFamily.set(entry.family, [entry]);
+      if (!seenFamily.has(entry.family)) {
+        seenFamily.add(entry.family);
+        result.push({ key: `family:${entry.family}`, newest: entry, older: [] });
+      }
+    } else {
+      list.push(entry);
+    }
+  }
+  return result.map((group) => {
+    if (!group.key.startsWith("family:")) return group;
+    const familyKey = group.key.slice("family:".length);
+    const sorted = [...byFamily.get(familyKey) ?? []].sort(compareNewest);
+    const [newest, ...older] = sorted;
+    return { key: group.key, newest: newest ?? group.newest, older };
+  });
+}
+
 // src/client/search-store.ts
 var TTL_MS = 12 * 60 * 60 * 1e3;
 function keyFor(scope) {
@@ -1796,12 +2446,16 @@ function clearSearch(scope) {
 var import_jsx_runtime3 = require("react/jsx-runtime");
 var GLOBAL_SCOPE = "global";
 function GlobalSearch(props) {
+  (0, import_react.useSyncExternalStore)(reportsStore.subscribe, reportsStore.getSnapshot);
   const remembered = loadSearch(GLOBAL_SCOPE);
   const [query, setQuery] = (0, import_react.useState)(remembered?.query ?? "");
   const [submitted, setSubmitted] = (0, import_react.useState)("");
   const [hits, setHits] = (0, import_react.useState)(remembered?.hits ?? []);
+  const [reportHits, setReportHits] = (0, import_react.useState)([]);
   const [searching, setSearching] = (0, import_react.useState)(false);
   const [error, setError] = (0, import_react.useState)(null);
+  void searching;
+  void error;
   (0, import_react.useEffect)(() => {
     if (submitted === "") return;
     const release = mapUi.claimEscape("global-search");
@@ -1820,6 +2474,7 @@ function GlobalSearch(props) {
   const dismiss = () => {
     setSubmitted("");
     setHits([]);
+    setReportHits([]);
     setQuery("");
     clearSearch(GLOBAL_SCOPE);
   };
@@ -1828,12 +2483,18 @@ function GlobalSearch(props) {
     if (needle === "") {
       setSubmitted("");
       setHits([]);
+      setReportHits([]);
       return;
     }
     setSubmitted(value2.trim());
     setSearching(false);
     setError(null);
-    const views = allCards().filter((card) => card.title.toLowerCase().includes(needle) || card.preview.toLowerCase().includes(needle)).map((card) => {
+    const cards = allCards();
+    const cardBySession = /* @__PURE__ */ new Map();
+    for (const card of cards) {
+      if (!cardBySession.has(card.sessionId)) cardBySession.set(card.sessionId, card.cardId);
+    }
+    const views = cards.filter((card) => card.title.toLowerCase().includes(needle) || card.preview.toLowerCase().includes(needle)).map((card) => {
       const titleHit = card.title.toLowerCase().includes(needle);
       return {
         sessionId: card.sessionId,
@@ -1845,7 +2506,18 @@ function GlobalSearch(props) {
         byTitle: titleHit
       };
     });
+    const matchedReports = reportsStore.allEntries().filter(({ entry }) => entry.name.toLowerCase().includes(needle)).map(({ entry }) => ({
+      path: entry.path,
+      name: entry.name,
+      folder: displayFolder(entry),
+      sessionId: entry.owner.sessionId,
+      cardId: cardBySession.get(entry.owner.sessionId),
+      ownerTitle: sessionTitle(entry.owner.sessionId) ?? entry.owner.sessionId,
+      modifiedAt: entry.modifiedAt,
+      status: entry.status
+    }));
     setHits(views);
+    setReportHits(matchedReports);
     saveSearch(GLOBAL_SCOPE, { query: value2.trim(), hits: views });
   };
   return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: talk_pages_default["globalSearch"], children: [
@@ -1881,7 +2553,7 @@ function GlobalSearch(props) {
         children: t("global.searchRun")
       }
     ),
-    submitted !== "" || hits.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+    submitted !== "" || hits.length > 0 || reportHits.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
       "div",
       {
         className: talk_pages_default["globalSearchBackdrop"],
@@ -1909,17 +2581,51 @@ function GlobalSearch(props) {
               }
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: talk_pages_default["globalSearchBody"], children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-            SearchResults,
-            {
-              query: submitted === "" ? query : submitted,
-              hits,
-              empty: t("map.noHit"),
-              onOpenSession: (sessionId) => {
-                props.onOpenSession(sessionId);
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: talk_pages_default["globalSearchBody"], children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+              SearchResults,
+              {
+                query: submitted === "" ? query : submitted,
+                hits,
+                empty: reportHits.length > 0 ? "" : t("map.noHit"),
+                onOpenSession: (sessionId) => {
+                  props.onOpenSession(sessionId);
+                }
               }
-            }
-          ) })
+            ),
+            reportHits.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: talk_pages_default["reportSearchSection"], "data-talkmap-report-search-section": "", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: talk_pages_default["reportSearchHead"], children: [
+                t("report.searchSection"),
+                " · ",
+                reportHits.length
+              ] }),
+              reportHits.map((hit) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
+                "button",
+                {
+                  type: "button",
+                  className: talk_pages_default["reportSearchHit"],
+                  "data-talkmap-report-search-hit": hit.path,
+                  onClick: () => {
+                    dismiss();
+                    if (hit.cardId !== void 0) canvasActions.focusCard(hit.cardId);
+                    reportsUi.openDrawer(hit.sessionId, hit.path);
+                  },
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: talk_pages_default["reportSearchHitTop"], children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: talk_pages_default["reportSearchHitName"], children: renderMarkdownInline(hit.name, submitted === "" ? query : submitted).nodes }),
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: talk_pages_default["reportSearchHitDate"], children: formatMonthDay(hit.modifiedAt) })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: talk_pages_default["reportSearchHitMeta"], children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: hit.ownerTitle }),
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: talk_pages_default["reportRowSep"], children: "·" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: talk_pages_default["reportRowFolder"], children: hit.folder })
+                    ] })
+                  ]
+                },
+                hit.path
+              ))
+            ] }) : null
+          ] })
         ] })
       }
     ) : null
@@ -1927,7 +2633,7 @@ function GlobalSearch(props) {
 }
 
 // src/client/MapCanvas.tsx
-var import_react13 = require("react");
+var import_react15 = require("react");
 
 // node_modules/@xyflow/react/dist/esm/index.js
 var import_jsx_runtime4 = require("react/jsx-runtime");
@@ -2842,7 +3548,7 @@ function defaultTouchable() {
   return navigator.maxTouchPoints || "ontouchstart" in this;
 }
 function drag() {
-  var filter2 = defaultFilter, container = defaultContainer, subject = defaultSubject, touchable = defaultTouchable, gestures = {}, listeners7 = dispatch("start", "drag", "end"), active = 0, mousedownx, mousedowny, mousemoving, touchending, clickDistance2 = 0;
+  var filter2 = defaultFilter, container = defaultContainer, subject = defaultSubject, touchable = defaultTouchable, gestures = {}, listeners8 = dispatch("start", "drag", "end"), active = 0, mousedownx, mousedowny, mousemoving, touchending, clickDistance2 = 0;
   function drag2(selection2) {
     selection2.on("mousedown.drag", mousedowned).filter(touchable).on("touchstart.drag", touchstarted).on("touchmove.drag", touchmoved, nonpassive).on("touchend.drag touchcancel.drag", touchended).style("touch-action", "none").style("-webkit-tap-highlight-color", "rgba(0,0,0,0)");
   }
@@ -2905,7 +3611,7 @@ function drag() {
     }
   }
   function beforestart(that, container2, event, d, identifier, touch) {
-    var dispatch2 = listeners7.copy(), p = pointer(touch || event, container2), dx, dy, s;
+    var dispatch2 = listeners8.copy(), p = pointer(touch || event, container2), dx, dy, s;
     if ((s = subject.call(that, new DragEvent("beforestart", {
       sourceEvent: event,
       target: drag2,
@@ -2964,8 +3670,8 @@ function drag() {
     return arguments.length ? (touchable = typeof _ === "function" ? _ : constant2(!!_), drag2) : touchable;
   };
   drag2.on = function() {
-    var value2 = listeners7.on.apply(listeners7, arguments);
-    return value2 === listeners7 ? drag2 : value2;
+    var value2 = listeners8.on.apply(listeners8, arguments);
+    return value2 === listeners8 ? drag2 : value2;
   };
   drag2.clickDistance = function(_) {
     return arguments.length ? (clickDistance2 = (_ = +_) * _, drag2) : Math.sqrt(clickDistance2);
@@ -4768,7 +5474,7 @@ function defaultConstrain(transform2, extent, translateExtent) {
   );
 }
 function zoom2() {
-  var filter2 = defaultFilter2, extent = defaultExtent, constrain = defaultConstrain, wheelDelta2 = defaultWheelDelta, touchable = defaultTouchable2, scaleExtent = [0, Infinity], translateExtent = [[-Infinity, -Infinity], [Infinity, Infinity]], duration = 250, interpolate2 = zoom, listeners7 = dispatch("start", "zoom", "end"), touchstarting, touchfirst, touchending, touchDelay = 500, wheelDelay = 150, clickDistance2 = 0, tapDistance = 10;
+  var filter2 = defaultFilter2, extent = defaultExtent, constrain = defaultConstrain, wheelDelta2 = defaultWheelDelta, touchable = defaultTouchable2, scaleExtent = [0, Infinity], translateExtent = [[-Infinity, -Infinity], [Infinity, Infinity]], duration = 250, interpolate2 = zoom, listeners8 = dispatch("start", "zoom", "end"), touchstarting, touchfirst, touchending, touchDelay = 500, wheelDelay = 150, clickDistance2 = 0, tapDistance = 10;
   function zoom3(selection2) {
     selection2.property("__zoom", defaultTransform).on("wheel.zoom", wheeled, { passive: false }).on("mousedown.zoom", mousedowned).on("dblclick.zoom", dblclicked).filter(touchable).on("touchstart.zoom", touchstarted).on("touchmove.zoom", touchmoved).on("touchend.zoom touchcancel.zoom", touchended).style("-webkit-tap-highlight-color", "rgba(0,0,0,0)");
   }
@@ -4880,14 +5586,14 @@ function zoom2() {
     },
     emit: function(type) {
       var d = select(this.that).datum();
-      listeners7.call(
+      listeners8.call(
         type,
         this.that,
         new ZoomEvent(type, {
           sourceEvent: this.sourceEvent,
           target: zoom3,
           transform: this.that.__zoom,
-          dispatch: listeners7
+          dispatch: listeners8
         }),
         d
       );
@@ -5037,8 +5743,8 @@ function zoom2() {
     return arguments.length ? (interpolate2 = _, zoom3) : interpolate2;
   };
   zoom3.on = function() {
-    var value2 = listeners7.on.apply(listeners7, arguments);
-    return value2 === listeners7 ? zoom3 : value2;
+    var value2 = listeners8.on.apply(listeners8, arguments);
+    return value2 === listeners8 ? zoom3 : value2;
   };
   zoom3.clickDistance = function(_) {
     return arguments.length ? (clickDistance2 = (_ = +_) * _, zoom3) : Math.sqrt(clickDistance2);
@@ -7747,20 +8453,20 @@ var import_with_selector = __toESM(require_with_selector(), 1);
 var import_meta = {};
 var createStoreImpl = (createState) => {
   let state3;
-  const listeners7 = /* @__PURE__ */ new Set();
+  const listeners8 = /* @__PURE__ */ new Set();
   const setState2 = (partial, replace) => {
     const nextState = typeof partial === "function" ? partial(state3) : partial;
     if (!Object.is(nextState, state3)) {
       const previousState = state3;
       state3 = (replace != null ? replace : typeof nextState !== "object" || nextState === null) ? nextState : Object.assign({}, state3, nextState);
-      listeners7.forEach((listener) => listener(state3, previousState));
+      listeners8.forEach((listener) => listener(state3, previousState));
     }
   };
   const getState = () => state3;
   const getInitialState2 = () => initialState;
   const subscribe3 = (listener) => {
-    listeners7.add(listener);
-    return () => listeners7.delete(listener);
+    listeners8.add(listener);
+    return () => listeners8.delete(listener);
   };
   const destroy = () => {
     if ((import_meta.env ? import_meta.env.MODE : void 0) !== "production") {
@@ -7768,7 +8474,7 @@ var createStoreImpl = (createState) => {
         "[DEPRECATED] The `destroy` method will be unsupported in a future version. Instead use unsubscribe function returned by subscribe. Everything will be garbage-collected if store is garbage-collected."
       );
     }
-    listeners7.clear();
+    listeners8.clear();
   };
   const api = { setState: setState2, getState, getInitialState: getInitialState2, subscribe: subscribe3, destroy };
   const initialState = state3 = createState(setState2, getState, api);
@@ -11127,22 +11833,6 @@ if (typeof document !== "undefined") {
   }
 }
 
-// src/client/canvas-actions.ts
-var canvasActions = {
-  /** Set by MapCanvas on mount, cleared on unmount. */
-  setCreateBox(action) {
-    createBoxAction = action;
-  },
-  /** Create a box at the centre of the current viewport (no-op before mount). */
-  createBox() {
-    createBoxAction?.();
-  },
-  available() {
-    return createBoxAction !== void 0;
-  }
-};
-var createBoxAction;
-
 // src/client/colors.ts
 var COLOR_TAGS = [
   { id: "red", swatch: "#e5484d", border: "rgba(229,72,77,0.75)", fill: "rgba(229,72,77,0.18)", faint: "rgba(229,72,77,0.05)" },
@@ -11606,28 +12296,28 @@ function recordRunningAtShutdown(sessionIds) {
 
 // src/client/session-alerts.ts
 var alerts = /* @__PURE__ */ new Map();
-var snapshot2 = /* @__PURE__ */ new Map();
-var listeners4 = /* @__PURE__ */ new Set();
+var snapshot4 = /* @__PURE__ */ new Map();
+var listeners6 = /* @__PURE__ */ new Set();
 for (const [sessionId, detail] of Object.entries(loadLampState().errors)) {
   alerts.set(sessionId, detail);
 }
 function persist() {
   saveLampState({ errors: Object.fromEntries(alerts) });
 }
-function publish2() {
-  snapshot2 = new Map(alerts);
+function publish3() {
+  snapshot4 = new Map(alerts);
   persist();
-  for (const listener of listeners4) listener();
+  for (const listener of listeners6) listener();
 }
-snapshot2 = new Map(alerts);
+snapshot4 = new Map(alerts);
 var sessionAlerts = {
   getSnapshot() {
-    return snapshot2;
+    return snapshot4;
   },
   subscribe(listener) {
-    listeners4.add(listener);
+    listeners6.add(listener);
     return () => {
-      listeners4.delete(listener);
+      listeners6.delete(listener);
     };
   }
 };
@@ -11638,11 +12328,11 @@ function attachAlertSource(remote, list) {
     if (typeof sessionId !== "string") return;
     const detail = typeof args[1] === "string" ? args[1] : "error";
     alerts.set(sessionId, detail);
-    publish2();
+    publish3();
   };
   const onStatus = (...args) => {
     const sessionId = args[0];
-    if (typeof sessionId === "string" && args[1] === true && alerts.delete(sessionId)) publish2();
+    if (typeof sessionId === "string" && args[1] === true && alerts.delete(sessionId)) publish3();
   };
   if (remote !== void 0) {
     try {
@@ -11664,7 +12354,7 @@ function attachAlertSource(remote, list) {
         changed = true;
       }
     }
-    if (changed) publish2();
+    if (changed) publish3();
   };
   try {
     disposers.push(list.subscribe(reconcile));
@@ -11691,11 +12381,11 @@ var needsBaseline = true;
 var panelEpoch = 0;
 var markedEpoch = /* @__PURE__ */ new Map();
 var lastUnread = /* @__PURE__ */ new Map();
-var snapshot3 = /* @__PURE__ */ new Set();
+var snapshot5 = /* @__PURE__ */ new Set();
 var interruptedSnapshot = /* @__PURE__ */ new Set();
 var listenerSet = /* @__PURE__ */ new Set();
-function publish3() {
-  snapshot3 = new Set(finished);
+function publish4() {
+  snapshot5 = new Set(finished);
   interruptedSnapshot = new Set(interrupted);
   for (const listener of listenerSet) listener();
 }
@@ -11717,13 +12407,13 @@ function hydrate() {
     interrupted.add(sessionId);
     hydrated.add(sessionId);
   }
-  publish3();
+  publish4();
 }
 hydrate();
 var sessionActivity = {
   /** Sessions the map believes "finished, unread" (drives the green lamp). */
   getSnapshot() {
-    return snapshot3;
+    return snapshot5;
   },
   /** Sessions whose run was cut off by a restart ("已中断"). */
   getInterrupted() {
@@ -11806,7 +12496,7 @@ var sessionActivity = {
     }
     if (changed) {
       persist2();
-      publish3();
+      publish4();
     }
   },
   /**
@@ -11818,7 +12508,7 @@ var sessionActivity = {
     if (finished.has(sessionId)) return;
     finished.add(sessionId);
     persist2();
-    publish3();
+    publish4();
   },
   /** The user is looking at it now: stop advertising it as unread/interrupted. */
   acknowledge(sessionId) {
@@ -11827,7 +12517,7 @@ var sessionActivity = {
     const removedInterrupted = interrupted.delete(sessionId);
     if (removedFinished || removedInterrupted) {
       persist2();
-      publish3();
+      publish4();
     }
   },
   /** The session is gone (deleted / archived): drop both records. */
@@ -11837,7 +12527,7 @@ var sessionActivity = {
     const removed = finished.delete(sessionId) || interrupted.delete(sessionId);
     if (removed) {
       persist2();
-      publish3();
+      publish4();
     }
   },
   /**
@@ -11851,64 +12541,7 @@ var sessionActivity = {
     if (running.length === 0) return;
     for (const sessionId of running) interrupted.add(sessionId);
     recordRunningAtShutdown(running);
-    publish3();
-  }
-};
-
-// src/client/draft-watch.ts
-var STORE_PREFIX = "dsh.conversation.";
-function draftTextOf(value2) {
-  if (typeof value2 === "string") return value2;
-  if (value2 !== null && typeof value2 === "object") {
-    const text = value2.text;
-    if (typeof text === "string") return text;
-  }
-  return "";
-}
-var snapshot4 = /* @__PURE__ */ new Set();
-var listeners5 = /* @__PURE__ */ new Set();
-function publish4(next) {
-  snapshot4 = next;
-  for (const listener of listeners5) listener();
-}
-function sameSet(a, b) {
-  if (a.size !== b.size) return false;
-  for (const value2 of a) if (!b.has(value2)) return false;
-  return true;
-}
-function readDraftSessions() {
-  const out = /* @__PURE__ */ new Set();
-  if (typeof localStorage === "undefined") return out;
-  for (let index2 = 0; index2 < localStorage.length; index2 += 1) {
-    const key = localStorage.key(index2);
-    if (key === null || !key.startsWith(STORE_PREFIX)) continue;
-    const sessionId = key.slice(STORE_PREFIX.length);
-    if (sessionId === "") continue;
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw === null) continue;
-      const stored = JSON.parse(raw);
-      const draft = stored !== null && typeof stored === "object" ? stored.draft : void 0;
-      if (draftTextOf(draft).trim() !== "") out.add(sessionId);
-    } catch {
-    }
-  }
-  return out;
-}
-var draftWatch = {
-  getSnapshot() {
-    return snapshot4;
-  },
-  subscribe(listener) {
-    listeners5.add(listener);
-    return () => {
-      listeners5.delete(listener);
-    };
-  },
-  /** Re-read the store; publishes only when the set actually changed. */
-  refresh() {
-    const next = readDraftSessions();
-    if (!sameSet(next, snapshot4)) publish4(next);
+    publish4();
   }
 };
 
@@ -12971,7 +13604,7 @@ var PRIORITY_CLASS = {
 };
 var PRIORITY_COLOR = { 1: "#f24e4e", 2: "#f5b22e", 3: "#4e9bf2" };
 var openState;
-var listeners6 = /* @__PURE__ */ new Set();
+var listeners7 = /* @__PURE__ */ new Set();
 function readOpen() {
   if (typeof window === "undefined") return false;
   try {
@@ -12990,12 +13623,12 @@ function setOpen(open) {
     window.localStorage.setItem(OPEN_KEY, open ? "1" : "0");
   } catch {
   }
-  for (const listener of listeners6) listener();
+  for (const listener of listeners7) listener();
 }
 function subscribe(listener) {
-  listeners6.add(listener);
+  listeners7.add(listener);
   return () => {
-    listeners6.delete(listener);
+    listeners7.delete(listener);
   };
 }
 function sortByPriority(entries) {
@@ -13071,8 +13704,45 @@ function PriorityRail(props) {
   );
 }
 
-// src/client/SessionCard.tsx
+// src/client/ReportBadge.tsx
 var import_jsx_runtime11 = require("react/jsx-runtime");
+function ReportBadge(props) {
+  const { summary, sessionId } = props;
+  if (summary === void 0 || summary.total <= 0) return null;
+  const label = summary.reports > 0 ? t("report.badge.reports", { n: String(summary.reports) }) : t("report.badge.files", { n: String(summary.total) });
+  const hasAlert = summary.unread > 0 || summary.updated > 0;
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+    "button",
+    {
+      type: "button",
+      className: `${talk_pages_default["reportBadge"]}${hasAlert ? ` ${talk_pages_default["reportBadgeAlert"]}` : ""} nodrag`,
+      "data-talkmap-report-badge": sessionId,
+      title: t("report.badge.hint"),
+      onPointerDown: (event) => {
+        event.stopPropagation();
+      },
+      onClick: (event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        reportsUi.openDrawer(sessionId);
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: talk_pages_default["reportBadgeCount"], children: label }),
+        summary.unread > 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: talk_pages_default["reportBadgeUnread"], "data-talkmap-report-unread": summary.unread, children: [
+          " · ",
+          t("report.badge.unread", { m: String(summary.unread) })
+        ] }) : null,
+        summary.updated > 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: talk_pages_default["reportBadgeUpdated"], "data-talkmap-report-updated": summary.updated, children: [
+          " · ",
+          t("report.badge.updated", { k: String(summary.updated) })
+        ] }) : null
+      ]
+    }
+  );
+}
+
+// src/client/SessionCard.tsx
+var import_jsx_runtime12 = require("react/jsx-runtime");
 var LAMP_CLASS = {
   running: "cardLampRunning",
   done: "cardLampDone",
@@ -13088,13 +13758,13 @@ var LAMP_CHIP = {
 function statusChip(glow, running) {
   const spec = glow !== void 0 ? LAMP_CHIP[glow] : running ? LAMP_CHIP.running : void 0;
   if (spec === void 0) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
     "span",
     {
       className: `${talk_pages_default["cardChip"]} ${talk_pages_default[spec.className]}`,
       "data-talkmap-chip": glow ?? "running",
       children: [
-        spec.dot ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: talk_pages_default["runningDot"] }) : null,
+        spec.dot ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: talk_pages_default["runningDot"] }) : null,
         t(spec.key)
       ]
     }
@@ -13116,11 +13786,13 @@ function SessionCardNode(props) {
   const classNames = [talk_pages_default["card"]];
   if (data.ghost) classNames.push(talk_pages_default["cardGhost"]);
   if (selected2 === true) classNames.push(talk_pages_default["cardSelected"]);
+  if (data.highlighted === true) classNames.push(talk_pages_default["cardHighlight"] ?? "");
   if (data.glow !== void 0) classNames.push(talk_pages_default[LAMP_CLASS[data.glow]] ?? "");
   if (data.priority !== void 0) classNames.push(talk_pages_default[PRIORITY_CLASS[data.priority]] ?? "");
-  const quiet = data.current !== true && data.pinned !== true && data.priority === void 0 && data.glow === void 0 && data.pendingDraft !== true && data.interrupted !== true;
+  const hasReportAlert = (data.reports?.unread ?? 0) > 0 || (data.reports?.updated ?? 0) > 0;
+  const quiet = data.current !== true && data.pinned !== true && data.priority === void 0 && data.glow === void 0 && data.pendingDraft !== true && data.interrupted !== true && !hasReportAlert;
   if (quiet) classNames.push(talk_pages_default["cardQuiet"] ?? "");
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
     "div",
     {
       className: classNames.filter(Boolean).join(" "),
@@ -13131,17 +13803,18 @@ function SessionCardNode(props) {
       },
       style: data.onPick !== void 0 ? { cursor: "pointer" } : void 0,
       "data-talkmap-session": data.sessionId,
+      ...data.highlighted === true ? { "data-talkmap-highlighted": "1" } : {},
       children: [
-        data.current === true ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: talk_pages_default["cardReticle"], "aria-hidden": "true", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", {}),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", {}),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", {}),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("i", {})
+        data.current === true ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: talk_pages_default["cardReticle"], "aria-hidden": "true", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {}),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("i", {})
         ] }) : null,
         "      ",
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Handle, { id: "t", type: "source", position: Position.Top, className: talk_pages_default["cardHandle"] ?? "" }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Handle, { id: "l", type: "source", position: Position.Left, className: talk_pages_default["cardHandle"] ?? "" }),
-        data.onPick !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Handle, { id: "t", type: "source", position: Position.Top, className: talk_pages_default["cardHandle"] ?? "" }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Handle, { id: "l", type: "source", position: Position.Left, className: talk_pages_default["cardHandle"] ?? "" }),
+        data.onPick !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
           "span",
           {
             className: `${talk_pages_default["pickBox"]}${selected2 === true ? ` ${talk_pages_default["pickBoxChecked"]}` : ""}`,
@@ -13151,11 +13824,11 @@ function SessionCardNode(props) {
             children: selected2 === true ? "✓" : ""
           }
         ) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: talk_pages_default["cardTop"], children: [
-          data.pinned === true ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: talk_pages_default["cardPin"], title: t("card.pinned"), "aria-label": t("card.pinned"), "data-talkmap-pin": "1", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("svg", { viewBox: "0 0 24 24", width: "13", height: "13", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("path", { fill: "currentColor", d: "M16 8.6V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v4.6c0 1.66-1.34 3-3 3v2h5.1v7.9l.9 1 .9-1V13.6H19v-2c-1.66 0-3-1.34-3-3z" }) }) }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: talk_pages_default["cardTitle"], children: data.ghost ? t("card.ghostTitle") : data.title })
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: talk_pages_default["cardTop"], children: [
+          data.pinned === true ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: talk_pages_default["cardPin"], title: t("card.pinned"), "aria-label": t("card.pinned"), "data-talkmap-pin": "1", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("svg", { viewBox: "0 0 24 24", width: "13", height: "13", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("path", { fill: "currentColor", d: "M16 8.6V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v4.6c0 1.66-1.34 3-3 3v2h5.1v7.9l.9 1 .9-1V13.6H19v-2c-1.66 0-3-1.34-3-3z" }) }) }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: talk_pages_default["cardTitle"], children: data.ghost ? t("card.ghostTitle") : data.title })
         ] }),
-        data.ghost ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+        data.ghost ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
           "button",
           {
             type: "button",
@@ -13165,10 +13838,10 @@ function SessionCardNode(props) {
             },
             children: t("card.remove")
           }
-        ) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(import_jsx_runtime11.Fragment, { children: data.preview !== void 0 && data.preview !== "" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: talk_pages_default["cardSummary"], children: data.preview }) : null }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: talk_pages_default["cardFooter"], children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: talk_pages_default["cardTime"], children: relativeTime(data.updatedAt) }),
-          data.pendingDraft === true ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+        ) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(import_jsx_runtime12.Fragment, { children: data.preview !== void 0 && data.preview !== "" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: talk_pages_default["cardSummary"], children: data.preview }) : null }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: talk_pages_default["cardFooter"], children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: talk_pages_default["cardTime"], children: relativeTime(data.updatedAt) }),
+          data.pendingDraft === true ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
             "span",
             {
               className: `${talk_pages_default["cardChip"]} ${talk_pages_default["cardChipDraft"]}`,
@@ -13177,7 +13850,7 @@ function SessionCardNode(props) {
               children: t("card.draft")
             }
           ) : null,
-          data.interrupted === true ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+          data.interrupted === true ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
             "span",
             {
               className: `${talk_pages_default["cardChip"]} ${talk_pages_default["cardChipInterrupted"]}`,
@@ -13187,11 +13860,12 @@ function SessionCardNode(props) {
             }
           ) : null,
           statusChip(data.glow, data.running === true),
-          data.archived === true ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: `${talk_pages_default["cardChip"]} ${talk_pages_default["cardChipArchived"]}`, title: t("card.archivedHint"), "data-talkmap-archived": "1", children: t("card.archived") }) : null,
-          data.priority !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(PriorityBadge, { priority: data.priority }) : null
+          data.archived === true ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: `${talk_pages_default["cardChip"]} ${talk_pages_default["cardChipArchived"]}`, title: t("card.archivedHint"), "data-talkmap-archived": "1", children: t("card.archived") }) : null,
+          data.priority !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(PriorityBadge, { priority: data.priority }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(ReportBadge, { sessionId: data.sessionId, summary: data.reports })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Handle, { id: "r", type: "source", position: Position.Right, className: talk_pages_default["cardHandle"] ?? "" }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Handle, { id: "b", type: "source", position: Position.Bottom, className: talk_pages_default["cardHandle"] ?? "" })
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Handle, { id: "r", type: "source", position: Position.Right, className: talk_pages_default["cardHandle"] ?? "" }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Handle, { id: "b", type: "source", position: Position.Bottom, className: talk_pages_default["cardHandle"] ?? "" })
       ]
     }
   );
@@ -13199,7 +13873,7 @@ function SessionCardNode(props) {
 
 // src/client/SpawnPreview.tsx
 var import_react10 = require("react");
-var import_jsx_runtime12 = require("react/jsx-runtime");
+var import_jsx_runtime13 = require("react/jsx-runtime");
 function SpawnPreview(props) {
   const { pending } = props;
   const digest = canvas.get().digests[pending.parent.sessionId];
@@ -13302,15 +13976,15 @@ function SpawnPreview(props) {
     { id: "digest", label: t("spawn.mode.digest") },
     { id: "full", label: t("spawn.mode.full") }
   ];
-  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: talk_pages_default["spawnPanel"], role: "dialog", "aria-label": t("spawn.heading"), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: talk_pages_default["spawnHeading"], children: t("spawn.heading") }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: talk_pages_default["spawnFrom"], children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: talk_pages_default["spawnPanel"], role: "dialog", "aria-label": t("spawn.heading"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["spawnHeading"], children: t("spawn.heading") }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: talk_pages_default["spawnFrom"], children: [
       t("spawn.from"),
       "「",
       pending.parent.title,
       "」"
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: talk_pages_default["spawnModes"], children: modes.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["spawnModes"], children: modes.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
       "button",
       {
         type: "button",
@@ -13322,9 +13996,9 @@ function SpawnPreview(props) {
       },
       entry.id
     )) }),
-    mode === "digest" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: talk_pages_default["spawnHint"], children: t("spawn.hint") }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+    mode === "digest" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["spawnHint"], children: t("spawn.hint") }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
         "textarea",
         {
           className: `${talk_pages_default["spawnTextarea"]} nodrag nowheel`,
@@ -13335,9 +14009,9 @@ function SpawnPreview(props) {
           }
         }
       )
-    ] }) : mode === "none" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: talk_pages_default["spawnHint"], children: t("spawn.noneHint") }),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+    ] }) : mode === "none" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(import_jsx_runtime13.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["spawnHint"], children: t("spawn.noneHint") }),
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
         "textarea",
         {
           className: `${talk_pages_default["spawnTextarea"]} nodrag nowheel`,
@@ -13355,10 +14029,10 @@ function SpawnPreview(props) {
           }
         }
       )
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: talk_pages_default["spawnHint"], children: t("spawn.fullHint") }),
-    error !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: talk_pages_default["spawnError"], children: error }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: talk_pages_default["spawnActions"], children: [
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["spawnHint"], children: t("spawn.fullHint") }),
+    error !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["spawnError"], children: error }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: talk_pages_default["spawnActions"], children: [
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
         "button",
         {
           type: "button",
@@ -13368,7 +14042,7 @@ function SpawnPreview(props) {
           children: t("spawn.cancel")
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
         "button",
         {
           type: "button",
@@ -13385,7 +14059,7 @@ function SpawnPreview(props) {
 }
 
 // src/client/WsFrame.tsx
-var import_jsx_runtime13 = require("react/jsx-runtime");
+var import_jsx_runtime14 = require("react/jsx-runtime");
 var EDGE = 10;
 var CORNER = 26;
 var EDGE_HANDLES = [
@@ -13408,7 +14082,7 @@ function WsFrameNode(props) {
     event.stopPropagation();
     data.onResizeStart?.(axis, event);
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
     "div",
     {
       className: `${talk_pages_default["wsFrame"]}${selected2 === true ? ` ${talk_pages_default["wsFrameSelected"]}` : ""}${data.blocked === true ? ` ${talk_pages_default["wsFrameBlocked"]}` : ""}`,
@@ -13422,7 +14096,7 @@ function WsFrameNode(props) {
       "data-talkmap-frame": "",
       "data-talkmap-workspace": data.workspaceId,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
           "div",
           {
             className: talk_pages_default["wsFrameLabel"],
@@ -13438,15 +14112,15 @@ function WsFrameNode(props) {
             "data-talkmap-box-label": data.workspaceId,
             children: [
               data.title,
-              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: talk_pages_default["wsFrameCount"], children: data.count })
+              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["wsFrameCount"], children: data.count })
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["wsFrameEdge"], style: { top: 0, left: 0, right: 0, height: EDGE } }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["wsFrameEdge"], style: { bottom: 0, left: 0, right: 0, height: EDGE } }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["wsFrameEdge"], style: { top: 0, bottom: 0, left: 0, width: EDGE } }),
-        /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: talk_pages_default["wsFrameEdge"], style: { top: 0, bottom: 0, right: 0, width: EDGE } }),
-        [...EDGE_HANDLES, ...CORNER_HANDLES].map((handle) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: talk_pages_default["wsFrameEdge"], style: { top: 0, left: 0, right: 0, height: EDGE } }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: talk_pages_default["wsFrameEdge"], style: { bottom: 0, left: 0, right: 0, height: EDGE } }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: talk_pages_default["wsFrameEdge"], style: { top: 0, bottom: 0, left: 0, width: EDGE } }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: talk_pages_default["wsFrameEdge"], style: { top: 0, bottom: 0, right: 0, width: EDGE } }),
+        [...EDGE_HANDLES, ...CORNER_HANDLES].map((handle) => /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
           "div",
           {
             className: `${talk_pages_default["wsFrameResize"]} ${talk_pages_default[handle.className] ?? ""}`,
@@ -13605,7 +14279,7 @@ function migrateToBoxes(input) {
 
 // src/client/StackDrawer.tsx
 var import_react11 = require("react");
-var import_jsx_runtime14 = require("react/jsx-runtime");
+var import_jsx_runtime15 = require("react/jsx-runtime");
 var LAMP_CLASS2 = {
   running: "cardLampRunning",
   done: "cardLampDone",
@@ -13984,7 +14658,7 @@ function StackDrawer(props) {
     setDragId(null);
     setDropIndex(null);
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
     "div",
     {
       className: `${talk_pages_default["drawerBackdrop"]}${leaving ? ` ${talk_pages_default["drawerBackdropOut"]}` : ""}`,
@@ -13994,19 +14668,19 @@ function StackDrawer(props) {
       onClick: (event) => {
         if (event.target === event.currentTarget) requestClose();
       },
-      children: /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
         "div",
         {
           className: `${talk_pages_default["drawer"]}${leaving ? ` ${talk_pages_default["drawerOut"]}` : ""}`,
           role: "dialog",
           "aria-label": props.workspaceTitle,
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: talk_pages_default["drawerHead"], children: [
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["drawerTitle"], children: props.workspaceTitle }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["drawerCount"], children: t("stack.total", { n: String(props.items.length) }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["drawerSpace"] }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["drawerHint"], children: t("stack.hint") }),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: talk_pages_default["drawerHead"], children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["drawerTitle"], children: props.workspaceTitle }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["drawerCount"], children: t("stack.total", { n: String(props.items.length) }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["drawerSpace"] }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["drawerHint"], children: t("stack.hint") }),
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                 "button",
                 {
                   type: "button",
@@ -14018,8 +14692,8 @@ function StackDrawer(props) {
                 }
               )
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: talk_pages_default["drawerSearchRow"], children: [
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: talk_pages_default["drawerSearchRow"], children: [
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                 "input",
                 {
                   className: talk_pages_default["drawerSearch"],
@@ -14045,7 +14719,7 @@ function StackDrawer(props) {
                   }
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                 "button",
                 {
                   type: "button",
@@ -14057,10 +14731,10 @@ function StackDrawer(props) {
                   children: t("global.searchRun")
                 }
               ),
-              searching ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["drawerSearchState"], children: t("stack.searching") }) : null,
-              searchError !== null ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["drawerSearchError"], title: searchError, children: isIndexDisabled(searchError) ? t("stack.searchDisabled") : t("stack.searchFailed") + "：" + (searchError.length > 70 ? searchError.slice(0, 70) + "…" : searchError) }) : null
+              searching ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["drawerSearchState"], children: t("stack.searching") }) : null,
+              searchError !== null ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["drawerSearchError"], title: searchError, children: isIndexDisabled(searchError) ? t("stack.searchDisabled") : t("stack.searchFailed") + "：" + (searchError.length > 70 ? searchError.slice(0, 70) + "…" : searchError) }) : null
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
               "div",
               {
                 className: talk_pages_default["drawerScroll"],
@@ -14075,15 +14749,15 @@ function StackDrawer(props) {
                   }, 200);
                 },
                 children: [
-                  wires.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                  wires.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                     "svg",
                     {
                       className: talk_pages_default["drawerWires"],
                       width: Math.max(1, wireSize.width),
                       height: Math.max(1, wireSize.height),
                       "aria-hidden": "true",
-                      children: wires.map((wire, index2) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("g", { children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                      children: wires.map((wire, index2) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("g", { children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                           "path",
                           {
                             d: wire.d,
@@ -14096,7 +14770,7 @@ function StackDrawer(props) {
                             strokeDasharray: "6 5"
                           }
                         ),
-                        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                           "path",
                           {
                             d: "M0 0 L-9 -4 L-9 4 Z",
@@ -14113,7 +14787,7 @@ function StackDrawer(props) {
                     const quiet = item.glow === void 0 && item.pendingDraft !== true && item.interrupted !== true && item.pinned !== true;
                     if (quiet) classNames.push(talk_pages_default["cardQuiet"] ?? "");
                     if (item.selected === true) classNames.push(talk_pages_default["cardSelected"] ?? "");
-                    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                    return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
                       "button",
                       {
                         type: "button",
@@ -14153,18 +14827,18 @@ function StackDrawer(props) {
                           props.onCardMenu?.(item.cardId, event);
                         },
                         children: [
-                          item.current === true ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("span", { className: talk_pages_default["cardReticle"], children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("i", {}),
-                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("i", {}),
-                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("i", {}),
-                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("i", {})
+                          item.current === true ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: talk_pages_default["cardReticle"], children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("i", {}),
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("i", {}),
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("i", {}),
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("i", {})
                           ] }) : null,
-                          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: talk_pages_default["cardTop"], children: [
-                            item.pinned === true ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["cardPin"], title: t("card.pinned"), "data-talkmap-pin": "1", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("svg", { viewBox: "0 0 24 24", width: "13", height: "13", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("path", { fill: "currentColor", d: "M16 8.6V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v4.6c0 1.66-1.34 3-3 3v2h5.1v7.9l.9 1 .9-1V13.6H19v-2c-1.66 0-3-1.34-3-3z" }) }) }) : null,
-                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["cardTitle"], children: item.title })
+                          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: talk_pages_default["cardTop"], children: [
+                            item.pinned === true ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["cardPin"], title: t("card.pinned"), "data-talkmap-pin": "1", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("svg", { viewBox: "0 0 24 24", width: "13", height: "13", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("path", { fill: "currentColor", d: "M16 8.6V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v4.6c0 1.66-1.34 3-3 3v2h5.1v7.9l.9 1 .9-1V13.6H19v-2c-1.66 0-3-1.34-3-3z" }) }) }) : null,
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["cardTitle"], children: item.title })
                           ] }),
-                          item.preview !== void 0 && item.preview !== "" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: talk_pages_default["cardSummary"], children: item.preview }) : null,
-                          item.links !== void 0 && item.links.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: talk_pages_default["cardLinks"], "data-talkmap-card-links": item.links.length, children: item.links.slice(0, 3).map((link2) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                          item.preview !== void 0 && item.preview !== "" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: talk_pages_default["cardSummary"], children: item.preview }) : null,
+                          item.links !== void 0 && item.links.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: talk_pages_default["cardLinks"], "data-talkmap-card-links": item.links.length, children: item.links.slice(0, 3).map((link2) => /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
                             "span",
                             {
                               className: talk_pages_default["cardLinkChip"],
@@ -14177,9 +14851,9 @@ function StackDrawer(props) {
                             },
                             (link2.outgoing ? "out-" : "in-") + link2.toCardId
                           )) }) : null,
-                          /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: talk_pages_default["cardFooter"], children: [
-                            /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["cardTime"], children: relativeTime(item.updatedAt) }),
-                            item.pendingDraft === true ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: talk_pages_default["cardFooter"], children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["cardTime"], children: relativeTime(item.updatedAt) }),
+                            item.pendingDraft === true ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                               "span",
                               {
                                 className: `${talk_pages_default["cardChip"]} ${talk_pages_default["cardChipDraft"]}`,
@@ -14188,7 +14862,7 @@ function StackDrawer(props) {
                                 children: t("card.draft")
                               }
                             ) : null,
-                            item.interrupted === true ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                            item.interrupted === true ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                               "span",
                               {
                                 className: `${talk_pages_default["cardChip"]} ${talk_pages_default["cardChipInterrupted"]}`,
@@ -14197,24 +14871,25 @@ function StackDrawer(props) {
                                 children: t("card.interrupted")
                               }
                             ) : null,
-                            item.glow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(
+                            item.glow === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
                               "span",
                               {
                                 className: `${talk_pages_default["cardChip"]} ${talk_pages_default[LAMP_CHIP[item.glow].className]}`,
                                 "data-talkmap-chip": item.glow,
                                 children: [
-                                  item.glow === "running" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: talk_pages_default["runningDot"] }) : null,
+                                  item.glow === "running" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["runningDot"] }) : null,
                                   t(LAMP_CHIP[item.glow].key)
                                 ]
                               }
-                            )
+                            ),
+                            /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(ReportBadge, { sessionId: item.sessionId, summary: item.reports })
                           ] })
                         ]
                       },
                       item.cardId
                     );
                   }),
-                  hits.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+                  hits.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
                     SearchResults,
                     {
                       query,
@@ -14225,7 +14900,7 @@ function StackDrawer(props) {
                       }
                     }
                   ) : null,
-                  needle !== "" && visibleItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: talk_pages_default["drawerEmpty"], children: t("stack.noTitleMatch") }) : null
+                  needle !== "" && visibleItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: talk_pages_default["drawerEmpty"], children: t("stack.noTitleMatch") }) : null
                 ]
               }
             )
@@ -14237,13 +14912,13 @@ function StackDrawer(props) {
 }
 
 // src/client/StackNode.tsx
-var import_jsx_runtime15 = require("react/jsx-runtime");
+var import_jsx_runtime16 = require("react/jsx-runtime");
 function StackNode(props) {
   const { data } = props;
   const open = () => {
     data.onOpen();
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
     "div",
     {
       className: [talk_pages_default["stackCell"], talk_pages_default["cardQuiet"] ?? ""].filter(Boolean).join(" "),
@@ -14261,11 +14936,11 @@ function StackNode(props) {
         open();
       },
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["stackSheetBack"] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["stackSheetMid"] }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: talk_pages_default["stackFace"], children: [
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: talk_pages_default["stackFaceTitle"], children: data.topTitle ?? t("frame.unknown") }),
-          /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("span", { className: [talk_pages_default["stackBadge"], data.busy === true ? talk_pages_default["stackBadgeBusy"] ?? "" : ""].filter(Boolean).join(" "), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: talk_pages_default["stackSheetBack"] }),
+        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: talk_pages_default["stackSheetMid"] }),
+        /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: talk_pages_default["stackFace"], children: [
+          /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: talk_pages_default["stackFaceTitle"], children: data.topTitle ?? t("frame.unknown") }),
+          /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("span", { className: [talk_pages_default["stackBadge"], data.busy === true ? talk_pages_default["stackBadgeBusy"] ?? "" : ""].filter(Boolean).join(" "), children: [
             "+",
             data.count
           ] })
@@ -14275,8 +14950,1002 @@ function StackNode(props) {
   );
 }
 
-// src/client/use-dark.ts
+// src/client/ReportDrawer.tsx
 var import_react12 = require("react");
+var import_jsx_runtime17 = require("react/jsx-runtime");
+function statusMeta(status) {
+  switch (status) {
+    case "unread":
+      return { labelKey: "report.status.unread", className: "reportStatusUnread" };
+    case "reading":
+      return { labelKey: "report.status.reading", className: "reportStatusReading" };
+    case "read":
+      return { labelKey: "report.status.read", className: "reportStatusRead" };
+    case "updated":
+      return { labelKey: "report.status.updated", className: "reportStatusUpdated" };
+  }
+}
+function attributionText(entry) {
+  const date2 = formatMonthDay(entry.lastChangeBy.at || entry.modifiedAt);
+  const byId2 = entry.lastChangeBy.sessionId;
+  if (byId2 === null) return `${date2} ${t("report.externalChange")}`;
+  const name2 = sessionTitle(byId2) ?? byId2;
+  return t("report.changedBy", { date: date2, name: name2 });
+}
+function ReportRow(props) {
+  const { entry, root: root2, sessionId, highlighted, cardSessionIds, isOlder } = props;
+  const rowRef = (0, import_react12.useRef)(null);
+  const [busy, setBusy] = (0, import_react12.useState)(false);
+  const [editingNote, setEditingNote] = (0, import_react12.useState)(false);
+  const [noteDraft, setNoteDraft] = (0, import_react12.useState)(entry.note ?? "");
+  const [relinkOpen, setRelinkOpen] = (0, import_react12.useState)(false);
+  const [relinkDraft, setRelinkDraft] = (0, import_react12.useState)(entry.missing?.candidates[0] ?? "");
+  (0, import_react12.useEffect)(() => {
+    setNoteDraft(entry.note ?? "");
+  }, [entry.note]);
+  (0, import_react12.useEffect)(() => {
+    if (highlighted && rowRef.current !== null) {
+      rowRef.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [highlighted]);
+  const run = async (fn) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch (error) {
+      props.onBusyError(String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const folder = displayFolder(entry);
+  const status = statusMeta(entry.status);
+  const isCandidate = entry.candidate === true;
+  const isMissing = entry.missing !== void 0;
+  const isRead = entry.status === "read";
+  const openMoreMenu = (event) => {
+    event.stopPropagation();
+    const anchorRect = event.currentTarget.getBoundingClientRect();
+    props.onOpenMore({
+      entry,
+      anchorRect,
+      onOpenNote: () => {
+        setEditingNote(true);
+      }
+    });
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+    "div",
+    {
+      ref: rowRef,
+      className: `${talk_pages_default["reportRow"]}${highlighted ? ` ${talk_pages_default["reportRowHighlight"]}` : ""}${isOlder === true ? ` ${talk_pages_default["reportRowOlder"]}` : ""}`,
+      "data-talkmap-report-row": entry.path,
+      "data-talkmap-report-status": entry.status,
+      ...highlighted ? { "data-talkmap-report-highlighted": "1" } : {},
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportRowHead"], children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportRowName"], title: entry.path, children: entry.name }),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: `${talk_pages_default["reportStatusChip"]} ${talk_pages_default[status.className]}`, children: t(status.labelKey) }),
+          entry.excludedBy !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportTagChip"], title: entry.excludedBy, children: t("report.tag.excluded") }) : null,
+          entry.rel === null ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportTagChip"], children: t("report.tag.outside") }) : null,
+          isCandidate ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportTagChip"], children: t("report.tag.candidate") }) : null,
+          isMissing ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: `${talk_pages_default["reportTagChip"]} ${talk_pages_default["reportTagMissing"]}`, children: t("report.tag.missing") }) : null
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportRowMeta"], children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportRowFolder"], title: entry.rel ?? entry.path, children: entry.rel === null ? `${t("report.outsidePrefix")}${folder}` : folder }),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportRowSep"], children: "·" }),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: t("report.firstSeen", { date: formatMonthDay(entry.firstSeenAt) }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportRowSep"], children: "·" }),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: t("report.modified", { date: formatMonthDay(entry.modifiedAt) }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportRowSep"], children: "·" }),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: attributionText(entry) })
+        ] }),
+        entry.description !== void 0 && entry.description !== "" ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportRowDesc"], children: entry.description }) : null,
+        entry.movedFrom !== void 0 && entry.movedFrom !== "" ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportRowMoved"], children: t("report.movedFrom", { from: entry.movedFrom }) }) : null,
+        entry.status === "updated" && entry.changedSections !== void 0 && entry.changedSections.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportChangedSections"], "data-talkmap-report-changed": "", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportChangedLabel"], children: t("report.changedSections") }),
+          entry.changedSections.map((section) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportSectionChip"], children: section }, section))
+        ] }) : null,
+        editingNote ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportNoteEditor"], children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "input",
+            {
+              className: talk_pages_default["reportNoteInput"],
+              value: noteDraft,
+              autoFocus: true,
+              placeholder: t("report.notePlaceholder"),
+              "data-talkmap-report-note-input": "",
+              onChange: (event) => {
+                setNoteDraft(event.target.value);
+              },
+              onKeyDown: (event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void run(async () => {
+                    await reportsStore.note(entry.path, noteDraft.trim(), root2);
+                    setEditingNote(false);
+                  });
+                } else if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setNoteDraft(entry.note ?? "");
+                  setEditingNote(false);
+                }
+              }
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportMiniBtnPrimary"],
+              disabled: busy,
+              onClick: () => {
+                void run(async () => {
+                  await reportsStore.note(entry.path, noteDraft.trim(), root2);
+                  setEditingNote(false);
+                });
+              },
+              children: t("report.save")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportMiniBtn"],
+              onClick: () => {
+                setNoteDraft(entry.note ?? "");
+                setEditingNote(false);
+              },
+              children: t("confirm.cancel")
+            }
+          )
+        ] }) : entry.note !== void 0 && entry.note !== "" ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportNoteBox"], "data-talkmap-report-note": "", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportNoteLabel"], children: t("report.noteLabel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: entry.note })
+        ] }) : null,
+        relinkOpen && isMissing ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportRelinkBox"], children: [
+          entry.missing.candidates.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportRelinkCandidates"], children: entry.missing.candidates.map((candidate) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportRelinkCandidate"],
+              onClick: () => {
+                setRelinkDraft(candidate);
+              },
+              children: candidate
+            },
+            candidate
+          )) }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportNoteEditor"], children: [
+            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+              "input",
+              {
+                className: talk_pages_default["reportNoteInput"],
+                value: relinkDraft,
+                placeholder: t("report.relinkPlaceholder"),
+                "data-talkmap-report-relink-input": "",
+                onChange: (event) => {
+                  setRelinkDraft(event.target.value);
+                }
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+              "button",
+              {
+                type: "button",
+                className: talk_pages_default["reportMiniBtnPrimary"],
+                disabled: busy || relinkDraft.trim() === "",
+                onClick: () => {
+                  void run(async () => {
+                    await reportsStore.relink(entry.path, relinkDraft.trim(), root2);
+                    setRelinkOpen(false);
+                  });
+                },
+                children: t("report.relinkConfirm")
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+              "button",
+              {
+                type: "button",
+                className: talk_pages_default["reportMiniBtn"],
+                onClick: () => {
+                  setRelinkOpen(false);
+                },
+                children: t("confirm.cancel")
+              }
+            )
+          ] })
+        ] }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportActions"], children: isMissing ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(import_jsx_runtime17.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtnPrimary"],
+              disabled: busy,
+              "data-talkmap-report-action": "relink",
+              onClick: () => {
+                setRelinkOpen((prev) => !prev);
+              },
+              children: t("report.action.relink")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "ask",
+              onClick: () => {
+                askReportInSession(entry, cardSessionIds, (msg) => {
+                  canvasActions.toast(msg);
+                });
+              },
+              children: t("report.action.ask")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "more",
+              onClick: openMoreMenu,
+              children: [
+                t("report.action.more"),
+                " ▾"
+              ]
+            }
+          )
+        ] }) : isCandidate ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(import_jsx_runtime17.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "open",
+              onClick: () => {
+                void run(() => reportsStore.open(entry.path, false, root2));
+              },
+              children: t("report.action.open")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtnPrimary"],
+              disabled: busy,
+              "data-talkmap-report-action": "assign",
+              onClick: () => {
+                void run(() => reportsStore.assign(entry.path, sessionId, root2));
+              },
+              children: t("report.action.confirmOwner")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "dismiss",
+              onClick: () => {
+                void run(() => reportsStore.dismiss(entry.path, root2));
+              },
+              children: t("report.action.dismiss")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "more",
+              onClick: openMoreMenu,
+              children: [
+                t("report.action.more"),
+                " ▾"
+              ]
+            }
+          )
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(import_jsx_runtime17.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "open",
+              onClick: () => {
+                void run(() => reportsStore.open(entry.path, false, root2));
+              },
+              children: t("report.action.open")
+            }
+          ),
+          isRead ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "mark-unread",
+              onClick: () => {
+                void run(() => reportsStore.mark(entry.path, "unread", root2));
+              },
+              children: t("report.action.markUnread")
+            }
+          ) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "mark-read",
+              onClick: () => {
+                void run(() => reportsStore.mark(entry.path, "read", root2));
+              },
+              children: t("report.action.markRead")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "ask",
+              onClick: () => {
+                askReportInSession(entry, cardSessionIds, (msg) => {
+                  canvasActions.toast(msg);
+                });
+              },
+              children: t("report.action.ask")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: busy,
+              "data-talkmap-report-action": "more",
+              onClick: openMoreMenu,
+              children: [
+                t("report.action.more"),
+                " ▾"
+              ]
+            }
+          )
+        ] }) })
+      ]
+    }
+  );
+}
+function FamilyList(props) {
+  const [expanded, setExpanded] = (0, import_react12.useState)(() => {
+    const init2 = /* @__PURE__ */ new Set();
+    for (const g of props.groups) {
+      if (props.highlightPath !== null && g.older.some((e) => e.path === props.highlightPath)) {
+        init2.add(g.key);
+      }
+    }
+    return init2;
+  });
+  (0, import_react12.useEffect)(() => {
+    if (props.highlightPath === null) return;
+    const target = props.groups.find((g) => g.older.some((e) => e.path === props.highlightPath));
+    if (target !== void 0 && !expanded.has(target.key)) {
+      setExpanded((prev) => new Set(prev).add(target.key));
+    }
+  }, [props.highlightPath, props.groups]);
+  const toggle = (key) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportList"], children: props.groups.map((group) => {
+    const open = expanded.has(group.key);
+    return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportFamily"], children: [
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+        ReportRow,
+        {
+          entry: group.newest,
+          root: props.root,
+          sessionId: props.sessionId,
+          highlighted: props.highlightPath === group.newest.path,
+          cardSessionIds: props.cardSessionIds,
+          onBusyError: props.onBusyError,
+          onOpenMore: props.onOpenMore
+        }
+      ),
+      group.older.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportFamilyOlderWrap"], children: [
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+          "button",
+          {
+            type: "button",
+            className: talk_pages_default["reportFamilyToggle"],
+            "data-talkmap-family-toggle": group.key,
+            onClick: () => {
+              toggle(group.key);
+            },
+            children: open ? t("report.family.collapse") : t("report.family.expand", { n: String(group.older.length) })
+          }
+        ),
+        open ? group.older.map((older) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+          ReportRow,
+          {
+            entry: older,
+            root: props.root,
+            sessionId: props.sessionId,
+            highlighted: props.highlightPath === older.path,
+            cardSessionIds: props.cardSessionIds,
+            isOlder: true,
+            onBusyError: props.onBusyError,
+            onOpenMore: props.onOpenMore
+          },
+          older.path
+        )) : null
+      ] }) : null
+    ] }, group.key);
+  }) });
+}
+function ReportDrawer(props) {
+  (0, import_react12.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
+  (0, import_react12.useSyncExternalStore)(reportsStore.subscribe, reportsStore.getSnapshot);
+  const drawerRef = (0, import_react12.useRef)(null);
+  const [otherOpen, setOtherOpen] = (0, import_react12.useState)(false);
+  const [error, setError] = (0, import_react12.useState)(null);
+  const [rescanning, setRescanning] = (0, import_react12.useState)(false);
+  const [markingAll, setMarkingAll] = (0, import_react12.useState)(false);
+  const [rowMenu, setRowMenu] = (0, import_react12.useState)(null);
+  (0, import_react12.useEffect)(() => {
+    const release = mapUi.claimEscape("reports-drawer");
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      if (rowMenu !== null) {
+        setRowMenu(null);
+        return;
+      }
+      props.onClose();
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
+      release();
+    };
+  }, [props.onClose, rowMenu]);
+  const { root: root2, entries, excludeRules, scanning } = (0, import_react12.useMemo)(
+    () => reportsStore.entriesForSession(props.sessionId),
+    [props.sessionId, reportsStore.getSnapshot().version]
+  );
+  const categorized = (0, import_react12.useMemo)(() => {
+    const reports = [];
+    const candidates = [];
+    const others = [];
+    const missing = [];
+    for (const entry of entries) {
+      if (entry.missing !== void 0) missing.push(entry);
+      else if (entry.candidate === true) candidates.push(entry);
+      else if (!entry.countsForUnread) others.push(entry);
+      else reports.push(entry);
+    }
+    return {
+      reports: groupVersionFamilies(reports),
+      candidates: groupVersionFamilies(candidates),
+      others: groupVersionFamilies(others),
+      missing: groupVersionFamilies(missing),
+      otherCount: others.length
+    };
+  }, [entries]);
+  const unreadPaths = (0, import_react12.useMemo)(
+    () => entries.filter((entry) => entry.countsForUnread && (entry.status === "unread" || entry.status === "updated")).map((entry) => entry.path),
+    [entries]
+  );
+  const openMore = (req) => {
+    const { entry, anchorRect, onOpenNote } = req;
+    const drawerRect = drawerRef.current?.getBoundingClientRect();
+    const menuWidth = 190;
+    const left = drawerRect === void 0 ? 12 : Math.max(8, Math.min(anchorRect.left - drawerRect.left, drawerRect.width - menuWidth - 8));
+    const rawTop = drawerRect === void 0 ? 60 : anchorRect.bottom - drawerRect.top + 4;
+    const maxTop = drawerRect === void 0 ? 600 : Math.max(12, drawerRect.height - 220);
+    const top = Math.min(rawTop, maxTop);
+    const items = [];
+    const close = () => {
+      setRowMenu(null);
+    };
+    if (entry.missing === void 0) {
+      items.push({
+        key: "reveal",
+        icon: "open",
+        label: t("report.action.reveal"),
+        onPick: () => {
+          close();
+          void reportsStore.open(entry.path, true, root2).catch((err) => {
+            setError(String(err));
+          });
+        }
+      });
+    }
+    items.push({
+      key: "note",
+      icon: "rename",
+      label: t("report.action.note"),
+      onPick: () => {
+        close();
+        onOpenNote();
+      }
+    });
+    if (entry.excludedBy !== void 0 && root2 !== "") {
+      const rule = entry.excludedBy;
+      items.push({
+        key: "unexclude",
+        icon: "unread",
+        label: t("report.action.unexclude"),
+        onPick: () => {
+          close();
+          void reportsStore.exclude(root2, rule, false).catch((err) => {
+            setError(String(err));
+          });
+        }
+      });
+    } else if (entry.rel !== null && root2 !== "" && entry.missing === void 0 && entry.candidate !== true) {
+      const fileRule = entry.rel;
+      const folderRule = parentFolderRule(entry.rel);
+      items.push({
+        key: "exclude-file",
+        label: `${t("report.action.exclude")}：${t("report.action.excludeFile")}`,
+        onPick: () => {
+          close();
+          void reportsStore.exclude(root2, fileRule, true).catch((err) => {
+            setError(String(err));
+          });
+        }
+      });
+      if (folderRule !== null) {
+        items.push({
+          key: "exclude-folder",
+          label: `${t("report.action.exclude")}：${t("report.action.excludeFolder")}`,
+          onPick: () => {
+            close();
+            void reportsStore.exclude(root2, folderRule, true).catch((err) => {
+              setError(String(err));
+            });
+          }
+        });
+      }
+    }
+    setRowMenu({
+      key: `${entry.path}:${Date.now()}`,
+      state: { left, top, items }
+    });
+  };
+  (0, import_react12.useEffect)(() => {
+    if (props.highlightPath === null) return;
+    const inOthers = categorized.others.some(
+      (g) => g.newest.path === props.highlightPath || g.older.some((o) => o.path === props.highlightPath)
+    );
+    if (inOthers) setOtherOpen(true);
+  }, [props.highlightPath, categorized.others]);
+  const hasDigest = props.digest !== void 0 && !digestIsEmpty(props.digest);
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+    "aside",
+    {
+      ref: drawerRef,
+      className: talk_pages_default["reportDrawer"],
+      role: "dialog",
+      "aria-label": t("report.drawerTitle"),
+      "data-talkmap-report-drawer": props.sessionId,
+      onClick: (event) => {
+        event.stopPropagation();
+        if (rowMenu !== null) setRowMenu(null);
+      },
+      onPointerDown: (event) => {
+        event.stopPropagation();
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportDrawerHead"], children: [
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportDrawerTitleWrap"], children: [
+            /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportDrawerTitle"], title: props.title, children: props.title }),
+            /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportDrawerSub"], children: [
+              t("report.drawerTitle"),
+              scanning ? ` · ${t("report.scanning")}` : ""
+            ] })
+          ] }),
+          unreadPaths.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtnPrimary"],
+              disabled: markingAll,
+              "data-talkmap-report-mark-all-read": "",
+              onClick: () => {
+                setMarkingAll(true);
+                void reportsStore.markMany(unreadPaths, "read", root2).catch((err) => {
+                  setError(String(err));
+                }).finally(() => {
+                  setMarkingAll(false);
+                });
+              },
+              children: t("report.action.markAllRead")
+            }
+          ) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["reportActionBtn"],
+              disabled: rescanning || root2 === "",
+              title: t("report.rescan"),
+              "data-talkmap-report-rescan": "",
+              onClick: () => {
+                if (root2 === "") return;
+                setRescanning(true);
+                void reportsStore.rescan({ root: root2, sessionId: props.sessionId }).catch((err) => {
+                  setError(String(err));
+                }).finally(() => {
+                  setRescanning(false);
+                });
+              },
+              children: t("report.rescan")
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["drawerClose"],
+              title: t("stack.close"),
+              "aria-label": t("stack.close"),
+              "data-talkmap-report-drawer-close": "",
+              onClick: () => {
+                reportsUi.clearHighlight();
+                props.onClose();
+              },
+              children: "×"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+          "div",
+          {
+            className: talk_pages_default["reportDrawerBody"],
+            onScroll: () => {
+              if (rowMenu !== null) setRowMenu(null);
+            },
+            children: [
+              hasDigest && props.digest !== void 0 && props.digest.summary !== "" ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportDigestBox"], "data-talkmap-report-digest": "", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportDigestLabel"], children: t("report.digestLabel") }),
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportDigestText"], children: props.digest.summary })
+              ] }) : null,
+              error !== null ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportError"], children: [
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: error }),
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("button", { type: "button", className: talk_pages_default["reportMiniBtn"], onClick: () => {
+                  setError(null);
+                }, children: "×" })
+              ] }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("section", { className: talk_pages_default["reportSection"], "data-talkmap-report-section": "reports", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportSectionHead"], children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: t("report.section.reports") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportSectionCount"], children: categorized.reports.length })
+                ] }),
+                categorized.reports.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportEmpty"], children: t("report.empty.reports") }) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                  FamilyList,
+                  {
+                    groups: categorized.reports,
+                    root: root2,
+                    sessionId: props.sessionId,
+                    highlightPath: props.highlightPath,
+                    cardSessionIds: props.cardSessionIds,
+                    onBusyError: setError,
+                    onOpenMore: openMore
+                  }
+                )
+              ] }),
+              categorized.candidates.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("section", { className: talk_pages_default["reportSection"], "data-talkmap-report-section": "candidates", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportSectionHead"], children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: t("report.section.candidates") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportSectionCount"], children: categorized.candidates.length })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                  FamilyList,
+                  {
+                    groups: categorized.candidates,
+                    root: root2,
+                    sessionId: props.sessionId,
+                    highlightPath: props.highlightPath,
+                    cardSessionIds: props.cardSessionIds,
+                    onBusyError: setError,
+                    onOpenMore: openMore
+                  }
+                )
+              ] }) : null,
+              categorized.otherCount > 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("section", { className: talk_pages_default["reportSection"], "data-talkmap-report-section": "other", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    className: talk_pages_default["reportSectionToggle"],
+                    "aria-expanded": otherOpen,
+                    "data-talkmap-report-other-toggle": "",
+                    onClick: () => {
+                      setOtherOpen((prev) => !prev);
+                    },
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("span", { children: [
+                        otherOpen ? "▾ " : "▸ ",
+                        t("report.section.other")
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportSectionCount"], children: categorized.otherCount })
+                    ]
+                  }
+                ),
+                otherOpen ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                  FamilyList,
+                  {
+                    groups: categorized.others,
+                    root: root2,
+                    sessionId: props.sessionId,
+                    highlightPath: props.highlightPath,
+                    cardSessionIds: props.cardSessionIds,
+                    onBusyError: setError,
+                    onOpenMore: openMore
+                  }
+                ) : null
+              ] }) : null,
+              categorized.missing.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("section", { className: talk_pages_default["reportSection"], "data-talkmap-report-section": "missing", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportSectionHead"], children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: t("report.section.missing") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportSectionCount"], children: categorized.missing.length })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                  FamilyList,
+                  {
+                    groups: categorized.missing,
+                    root: root2,
+                    sessionId: props.sessionId,
+                    highlightPath: props.highlightPath,
+                    cardSessionIds: props.cardSessionIds,
+                    onBusyError: setError,
+                    onOpenMore: openMore
+                  }
+                )
+              ] }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("section", { className: talk_pages_default["reportSection"], "data-talkmap-report-section": "excludes", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportSectionHead"], children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: t("report.section.excludes") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportSectionCount"], children: excludeRules.length })
+                ] }),
+                excludeRules.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportEmpty"], children: t("report.empty.excludes") }) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["reportExcludeRules"], children: excludeRules.map((rule) => /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["reportExcludeRuleRow"], "data-talkmap-exclude-rule": rule, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["reportExcludeRuleText"], title: rule, children: rule }),
+                  /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: talk_pages_default["reportMiniBtn"],
+                      disabled: root2 === "",
+                      "data-talkmap-exclude-remove": rule,
+                      onClick: () => {
+                        if (root2 === "") return;
+                        void reportsStore.exclude(root2, rule, false).catch((err) => {
+                          setError(String(err));
+                        });
+                      },
+                      children: t("report.exclude.remove")
+                    }
+                  )
+                ] }, rule)) })
+              ] })
+            ]
+          }
+        ),
+        rowMenu !== null ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+          ContextMenu,
+          {
+            menu: rowMenu.state,
+            onClose: () => {
+              setRowMenu(null);
+            }
+          },
+          rowMenu.key
+        ) : null
+      ]
+    }
+  );
+}
+
+// src/client/UnreadReportsPanel.tsx
+var import_react13 = require("react");
+var import_jsx_runtime18 = require("react/jsx-runtime");
+function UnreadReportsPanel(props) {
+  (0, import_react13.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
+  const snapshot6 = (0, import_react13.useSyncExternalStore)(reportsStore.subscribe, reportsStore.getSnapshot);
+  const [busyConv, setBusyConv] = (0, import_react13.useState)(null);
+  (0, import_react13.useEffect)(() => {
+    const release = mapUi.claimEscape("reports-unread");
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      props.onClose();
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
+      release();
+    };
+  }, [props.onClose]);
+  const groups = (0, import_react13.useMemo)(() => {
+    const cardBySession = /* @__PURE__ */ new Map();
+    for (const [cardId, card] of Object.entries(props.cards)) {
+      if (!cardBySession.has(card.sessionId)) cardBySession.set(card.sessionId, { cardId, card });
+    }
+    const boxMap = /* @__PURE__ */ new Map();
+    for (const { entry } of reportsStore.allEntries()) {
+      if (!entry.countsForUnread) continue;
+      if (entry.status !== "unread" && entry.status !== "updated") continue;
+      const match = cardBySession.get(entry.owner.sessionId);
+      const boxId = match?.card.boxId !== void 0 && props.boxes?.[match.card.boxId] !== void 0 ? match.card.boxId : "__ungrouped__";
+      const boxTitle = boxId === "__ungrouped__" ? t("frame.ungrouped") : props.boxes[boxId].title;
+      let boxEntry = boxMap.get(boxId);
+      if (boxEntry === void 0) {
+        boxEntry = { title: boxTitle, convs: /* @__PURE__ */ new Map() };
+        boxMap.set(boxId, boxEntry);
+      }
+      let conv = boxEntry.convs.get(entry.owner.sessionId);
+      if (conv === void 0) {
+        conv = {
+          sessionId: entry.owner.sessionId,
+          cardId: match?.cardId,
+          title: props.titleOfSession(entry.owner.sessionId),
+          files: []
+        };
+        boxEntry.convs.set(entry.owner.sessionId, conv);
+      }
+      conv.files.push(entry);
+    }
+    const result = [];
+    for (const [boxId, data] of boxMap) {
+      const conversations = [...data.convs.values()].map((c) => ({
+        ...c,
+        files: [...c.files].sort((a, b) => b.modifiedAt - a.modifiedAt)
+      }));
+      const count = conversations.reduce((sum, c) => sum + c.files.length, 0);
+      result.push({ boxId, title: data.title, conversations, count });
+    }
+    result.sort((a, b) => {
+      if (a.boxId === "__ungrouped__" && b.boxId !== "__ungrouped__") return 1;
+      if (b.boxId === "__ungrouped__" && a.boxId !== "__ungrouped__") return -1;
+      return a.title.localeCompare(b.title);
+    });
+    return result;
+  }, [snapshot6.version, props.cards, props.boxes, props.titleOfSession]);
+  const total = groups.reduce((sum, g) => sum + g.count, 0);
+  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+    "aside",
+    {
+      className: talk_pages_default["reportUnreadPanel"],
+      role: "dialog",
+      "aria-label": t("report.unreadPanelTitle"),
+      "data-talkmap-unread-panel": "",
+      onClick: (event) => {
+        event.stopPropagation();
+      },
+      onPointerDown: (event) => {
+        event.stopPropagation();
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: talk_pages_default["reportDrawerHead"], children: [
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: talk_pages_default["reportDrawerTitleWrap"], children: [
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: talk_pages_default["reportDrawerTitle"], children: t("report.unreadPanelTitle") }),
+            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: talk_pages_default["reportDrawerSub"], children: t("report.unreadTotal", { n: String(total) }) })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+            "button",
+            {
+              type: "button",
+              className: talk_pages_default["drawerClose"],
+              title: t("stack.close"),
+              "aria-label": t("stack.close"),
+              "data-talkmap-unread-panel-close": "",
+              onClick: props.onClose,
+              children: "×"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: talk_pages_default["reportDrawerBody"], children: groups.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: talk_pages_default["reportEmpty"], children: t("report.empty.unread") }) : groups.map((box) => /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+          "section",
+          {
+            className: talk_pages_default["reportSection"],
+            "data-talkmap-unread-box": box.boxId,
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: talk_pages_default["reportSectionHead"], children: [
+                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: box.title }),
+                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: talk_pages_default["reportSectionCount"], children: box.count })
+              ] }),
+              box.conversations.map((conv) => /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+                "div",
+                {
+                  className: talk_pages_default["reportUnreadConv"],
+                  "data-talkmap-unread-conv": conv.sessionId,
+                  children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: talk_pages_default["reportUnreadConvHead"], children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+                        "button",
+                        {
+                          type: "button",
+                          className: talk_pages_default["reportUnreadConvTitle"],
+                          "data-talkmap-unread-conv-btn": conv.sessionId,
+                          onClick: () => {
+                            if (conv.cardId !== void 0) props.onFocusCard(conv.cardId);
+                          },
+                          children: [
+                            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: talk_pages_default["reportUnreadConvName"], children: conv.title }),
+                            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: talk_pages_default["reportSectionCount"], children: conv.files.length })
+                          ]
+                        }
+                      ),
+                      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+                        "button",
+                        {
+                          type: "button",
+                          className: talk_pages_default["reportMiniBtn"],
+                          disabled: busyConv === conv.sessionId,
+                          "data-talkmap-unread-conv-mark-read": conv.sessionId,
+                          onClick: (event) => {
+                            event.stopPropagation();
+                            setBusyConv(conv.sessionId);
+                            void reportsStore.markMany(conv.files.map((f) => f.path), "read").finally(() => {
+                              setBusyConv(null);
+                            });
+                          },
+                          children: t("report.action.convAllRead")
+                        }
+                      )
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: talk_pages_default["reportUnreadFileList"], children: conv.files.map((file) => /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+                      "button",
+                      {
+                        type: "button",
+                        className: talk_pages_default["reportUnreadFileRow"],
+                        "data-talkmap-unread-file": file.path,
+                        onClick: () => {
+                          if (conv.cardId !== void 0) props.onFocusCard(conv.cardId);
+                          reportsUi.openDrawer(conv.sessionId, file.path);
+                        },
+                        children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: talk_pages_default["reportUnreadFileName"], children: file.name }),
+                          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: `${talk_pages_default["reportStatusChip"]} ${file.status === "updated" ? talk_pages_default["reportStatusUpdated"] : talk_pages_default["reportStatusUnread"]}`, children: file.status === "updated" ? t("report.status.updated") : t("report.status.unread") }),
+                          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: talk_pages_default["reportUnreadFileDate"], children: formatMonthDay(file.modifiedAt) })
+                        ]
+                      },
+                      file.path
+                    )) })
+                  ]
+                },
+                conv.sessionId
+              ))
+            ]
+          },
+          box.boxId
+        )) })
+      ]
+    }
+  );
+}
+
+// src/client/use-dark.ts
+var import_react14 = require("react");
 var DARK_ATTRIBUTE = "data-ds-dark-theme";
 function subscribe2(listener) {
   if (typeof document === "undefined") return () => {
@@ -14292,11 +15961,11 @@ function getSnapshot() {
   return document.body.hasAttribute(DARK_ATTRIBUTE);
 }
 function useDsDarkTheme() {
-  return (0, import_react12.useSyncExternalStore)(subscribe2, getSnapshot);
+  return (0, import_react14.useSyncExternalStore)(subscribe2, getSnapshot);
 }
 
 // src/client/MapCanvas.tsx
-var import_jsx_runtime16 = require("react/jsx-runtime");
+var import_jsx_runtime19 = require("react/jsx-runtime");
 var TALK_MAP_EDGE_TYPE = "talkMap";
 var nodeTypes = {
   sessionCard: SessionCardNode,
@@ -14332,14 +16001,14 @@ function rectsOverlap(rect, other) {
 }
 function CanvasInner(props) {
   const dark = useDsDarkTheme();
-  const canvasState = (0, import_react13.useSyncExternalStore)(canvas.subscribe, canvas.get);
+  const canvasState = (0, import_react15.useSyncExternalStore)(canvas.subscribe, canvas.get);
   const sessions = props.useSessions((state3) => state3);
   const workspaces = props.useWorkspaces((state3) => state3);
   const statusById = typeof props.useSessionStatus === "function" ? props.useSessionStatus((status) => status) : EMPTY_SESSION_STATUS;
-  const alertById = (0, import_react13.useSyncExternalStore)(sessionAlerts.subscribe, sessionAlerts.getSnapshot);
-  const finishedById = (0, import_react13.useSyncExternalStore)(sessionActivity.subscribe, sessionActivity.getSnapshot);
-  const interruptedById = (0, import_react13.useSyncExternalStore)(sessionActivity.subscribe, sessionActivity.getInterrupted);
-  (0, import_react13.useEffect)(() => {
+  const alertById = (0, import_react15.useSyncExternalStore)(sessionAlerts.subscribe, sessionAlerts.getSnapshot);
+  const finishedById = (0, import_react15.useSyncExternalStore)(sessionActivity.subscribe, sessionActivity.getSnapshot);
+  const interruptedById = (0, import_react15.useSyncExternalStore)(sessionActivity.subscribe, sessionActivity.getInterrupted);
+  (0, import_react15.useEffect)(() => {
     const onUnload = () => {
       sessionActivity.recordShutdown(statusById, sessions.byId);
     };
@@ -14348,14 +16017,14 @@ function CanvasInner(props) {
       window.removeEventListener("beforeunload", onUnload);
     };
   }, [statusById, sessions]);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     sessionActivity.beginPanelSession();
   }, []);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     sessionActivity.observe(statusById, sessions.byId);
   }, [statusById, sessions]);
-  const draftSessions = (0, import_react13.useSyncExternalStore)(draftWatch.subscribe, draftWatch.getSnapshot);
-  (0, import_react13.useEffect)(() => {
+  const draftSessions = (0, import_react15.useSyncExternalStore)(draftWatch.subscribe, draftWatch.getSnapshot);
+  (0, import_react15.useEffect)(() => {
     draftWatch.refresh();
     const timer4 = setInterval(() => {
       draftWatch.refresh();
@@ -14364,22 +16033,27 @@ function CanvasInner(props) {
       clearInterval(timer4);
     };
   }, []);
-  const [previews, setPreviews] = (0, import_react13.useState)(readPreviewTexts);
-  const previewStamp = (0, import_react13.useRef)(
+  const [previews, setPreviews] = (0, import_react15.useState)(readPreviewTexts);
+  const previewStamp = (0, import_react15.useRef)(
     // Only entries that still make a usable body count as cached: a rule fix that
     // empties an old entry must trigger a refetch, not leave a blank card.
     new Map(Object.entries(loadPreviewCache()).filter(([, entry]) => typeof entry?.text === "string" && cleanPreviewText(entry.text) !== "").map(([sessionId, entry]) => [sessionId, entry.stamp]))
   );
   const { screenToFlowPosition, zoomTo, setNodes, setCenter, getZoom, setViewport, fitView } = useReactFlow();
-  const [selectedIds, setSelectedIds] = (0, import_react13.useState)(/* @__PURE__ */ new Set());
-  const [selectedEdgeIds, setSelectedEdgeIds] = (0, import_react13.useState)(/* @__PURE__ */ new Set());
-  const [connecting, setConnecting] = (0, import_react13.useState)(false);
-  const connectCancelledRef = (0, import_react13.useRef)(false);
-  const [toast, setToast] = (0, import_react13.useState)(null);
-  const toastTimer = (0, import_react13.useRef)(void 0);
-  const [pendingSpawn, setPendingSpawn] = (0, import_react13.useState)(null);
-  const [menu, setMenu] = (0, import_react13.useState)(null);
-  const [drawer, setDrawer] = (0, import_react13.useState)(() => {
+  const [selectedIds, setSelectedIds] = (0, import_react15.useState)(/* @__PURE__ */ new Set());
+  const [selectedEdgeIds, setSelectedEdgeIds] = (0, import_react15.useState)(/* @__PURE__ */ new Set());
+  const [connecting, setConnecting] = (0, import_react15.useState)(false);
+  const connectCancelledRef = (0, import_react15.useRef)(false);
+  const [toast, setToast] = (0, import_react15.useState)(null);
+  const toastTimer = (0, import_react15.useRef)(void 0);
+  const [highlightedCardId, setHighlightedCardId] = (0, import_react15.useState)(null);
+  const highlightTimer = (0, import_react15.useRef)(void 0);
+  const pendingFocusCardRef = (0, import_react15.useRef)(null);
+  const reportsSnap = (0, import_react15.useSyncExternalStore)(reportsStore.subscribe, reportsStore.getSnapshot);
+  const reportsUiState = (0, import_react15.useSyncExternalStore)(reportsUi.subscribe, reportsUi.getSnapshot);
+  const [pendingSpawn, setPendingSpawn] = (0, import_react15.useState)(null);
+  const [menu, setMenu] = (0, import_react15.useState)(null);
+  const [drawer, setDrawer] = (0, import_react15.useState)(() => {
     const remembered = drawerState.readGroup();
     return remembered === null ? null : { groupId: remembered };
   });
@@ -14387,11 +16061,11 @@ function CanvasInner(props) {
     setDrawer(null);
     drawerState.clear();
   };
-  const [digestTarget, setDigestTarget] = (0, import_react13.useState)(null);
-  const [pushEpoch, setPushEpoch] = (0, import_react13.useState)(0);
+  const [digestTarget, setDigestTarget] = (0, import_react15.useState)(null);
+  const [pushEpoch, setPushEpoch] = (0, import_react15.useState)(0);
   const LINEAGE_KEY = "dsh.talk-pages.lineage-hidden.v1";
   const LINEAGE_CUT_KEY = "dsh.talk-pages.lineage-cut.v1";
-  const [lineageCut, setLineageCut] = (0, import_react13.useState)(() => {
+  const [lineageCut, setLineageCut] = (0, import_react15.useState)(() => {
     try {
       const raw = window.localStorage.getItem(LINEAGE_CUT_KEY);
       const parsed = raw === null ? [] : JSON.parse(raw);
@@ -14412,7 +16086,7 @@ function CanvasInner(props) {
       return next;
     });
   };
-  const [lineageHidden, setLineageHiddenState] = (0, import_react13.useState)(() => {
+  const [lineageHidden, setLineageHiddenState] = (0, import_react15.useState)(() => {
     try {
       return localStorage.getItem("dsh.talk-pages.lineage-hidden.v1") === "1";
     } catch {
@@ -14426,36 +16100,36 @@ function CanvasInner(props) {
     } catch {
     }
   };
-  const [renameTarget, setRenameTarget] = (0, import_react13.useState)(null);
-  const lastLabelPress = (0, import_react13.useRef)(null);
-  const [renamedTitles, setRenamedTitles] = (0, import_react13.useState)({});
-  const [batchMode, setBatchMode] = (0, import_react13.useState)(false);
-  const [batchPicks, setBatchPicks] = (0, import_react13.useState)(/* @__PURE__ */ new Set());
-  const [batchBusy, setBatchBusy] = (0, import_react13.useState)(false);
-  const wrapperRef = (0, import_react13.useRef)(null);
-  const [draggingCardId, setDraggingCardId] = (0, import_react13.useState)(null);
-  const [liveFrame, setLiveFrame] = (0, import_react13.useState)(null);
-  const [blockedFrame, setBlockedFrame] = (0, import_react13.useState)(null);
-  const [dragCenter, setDragCenter] = (0, import_react13.useState)(null);
-  const [isSelecting, setIsSelecting] = (0, import_react13.useState)(false);
-  const frozenRef = (0, import_react13.useRef)(null);
-  const locale = (0, import_react13.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
-  const sessionWs = (0, import_react13.useMemo)(() => sessionPageIndex(workspaces.items), [workspaces.items]);
-  const wsTitles = (0, import_react13.useMemo)(
+  const [renameTarget, setRenameTarget] = (0, import_react15.useState)(null);
+  const lastLabelPress = (0, import_react15.useRef)(null);
+  const [renamedTitles, setRenamedTitles] = (0, import_react15.useState)({});
+  const [batchMode, setBatchMode] = (0, import_react15.useState)(false);
+  const [batchPicks, setBatchPicks] = (0, import_react15.useState)(/* @__PURE__ */ new Set());
+  const [batchBusy, setBatchBusy] = (0, import_react15.useState)(false);
+  const wrapperRef = (0, import_react15.useRef)(null);
+  const [draggingCardId, setDraggingCardId] = (0, import_react15.useState)(null);
+  const [liveFrame, setLiveFrame] = (0, import_react15.useState)(null);
+  const [blockedFrame, setBlockedFrame] = (0, import_react15.useState)(null);
+  const [dragCenter, setDragCenter] = (0, import_react15.useState)(null);
+  const [isSelecting, setIsSelecting] = (0, import_react15.useState)(false);
+  const frozenRef = (0, import_react15.useRef)(null);
+  const locale = (0, import_react15.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
+  const sessionWs = (0, import_react15.useMemo)(() => sessionPageIndex(workspaces.items), [workspaces.items]);
+  const wsTitles = (0, import_react15.useMemo)(
     () => new Map(workspaces.items.map((item) => [item.workspaceId, item.title])),
     [workspaces]
   );
   const workspacesReady = workspaces.baselinesReady !== false;
-  const boardSessionIds = (0, import_react13.useMemo)(
+  const boardSessionIds = (0, import_react15.useMemo)(
     () => new Set(Object.values(canvasState.cards).map((card) => card.sessionId)),
     [canvasState.cards]
   );
-  const archivedSet = (0, import_react13.useMemo)(() => new Set(workspaces.archivedSessionIds ?? []), [workspaces]);
+  const archivedSet = (0, import_react15.useMemo)(() => new Set(workspaces.archivedSessionIds ?? []), [workspaces]);
   const wsFrames = canvasState.global?.wsFrames ?? {};
   const boxes = canvasState.global?.boxes ?? {};
   const layoutVersion = canvasState.global?.layoutVersion ?? 1;
   const snapEnabled = canvasState.global?.snap !== false;
-  const pages = (0, import_react13.useMemo)(() => buildPages({
+  const pages = (0, import_react15.useMemo)(() => buildPages({
     workspaces: workspaces.items,
     cards: canvasState.cards,
     boxes,
@@ -14465,8 +16139,8 @@ function CanvasInner(props) {
     ...canvasState.global?.activePage !== void 0 ? { activePage: canvasState.global.activePage } : {}
   }), [workspaces.items, canvasState.cards, boxes, sessionWs, sessions, canvasState.global?.activePage]);
   const activePage = resolveActivePage(canvasState.global, pages);
-  const pageCameraReady = (0, import_react13.useRef)(false);
-  (0, import_react13.useEffect)(() => {
+  const pageCameraReady = (0, import_react15.useRef)(false);
+  (0, import_react15.useEffect)(() => {
     const camera = canvas.savedCamera(pageCameraKey(activePage));
     if (!pageCameraReady.current) {
       pageCameraReady.current = true;
@@ -14479,7 +16153,7 @@ function CanvasInner(props) {
     if (camera !== void 0) void setViewport(camera, { duration: 0 });
     else void fitView({ duration: 0, padding: 0.2 });
   }, [activePage]);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     if (canvasState.phase !== "ready" || layoutVersion >= LAYOUT_VERSION || !workspacesReady) return;
     const migrated = migrateToBoxes({
       cards: canvasState.cards,
@@ -14494,7 +16168,7 @@ function CanvasInner(props) {
     }
     canvas.migrateToBoxes(migrated.boxes, migrated.cards, LAYOUT_VERSION);
   }, [canvasState.phase, layoutVersion, workspacesReady, canvasState.cards, canvasState.global, wsFrames, boxes, sessionWs, wsTitles]);
-  const visibleCards = (0, import_react13.useMemo)(() => {
+  const visibleCards = (0, import_react15.useMemo)(() => {
     const out = {};
     for (const [cardId, card] of Object.entries(canvasState.cards)) {
       if (sessions.byId[card.sessionId]?.blank === true) continue;
@@ -14503,11 +16177,11 @@ function CanvasInner(props) {
     }
     return out;
   }, [canvasState.cards, sessions, boxes, sessionWs, activePage]);
-  const previewInputs = (0, import_react13.useRef)({ cards: visibleCards, sessions });
+  const previewInputs = (0, import_react15.useRef)({ cards: visibleCards, sessions });
   previewInputs.current = { cards: visibleCards, sessions };
-  const previewTick = (0, import_react13.useRef)(() => {
+  const previewTick = (0, import_react15.useRef)(() => {
   });
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     const tick = () => {
       const { cards, sessions: latest } = previewInputs.current;
       const pending = [];
@@ -14539,10 +16213,10 @@ function CanvasInner(props) {
       clearInterval(timer4);
     };
   }, []);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     previewTick.current();
   }, [visibleCards]);
-  const membersByGroup = (0, import_react13.useMemo)(() => {
+  const membersByGroup = (0, import_react15.useMemo)(() => {
     const index2 = /* @__PURE__ */ new Map();
     for (const [cardId, card] of Object.entries(visibleCards)) {
       if (card.boxId === void 0) continue;
@@ -14551,7 +16225,7 @@ function CanvasInner(props) {
     }
     return index2;
   }, [visibleCards, boxes]);
-  const frameRects = (0, import_react13.useMemo)(() => {
+  const frameRects = (0, import_react15.useMemo)(() => {
     const out = {};
     for (const [boxId, stored] of Object.entries(wsFrames)) {
       if (pageOfBox(boxId, boxes) !== activePage) continue;
@@ -14560,7 +16234,7 @@ function CanvasInner(props) {
     }
     return out;
   }, [wsFrames, boxes, activePage, liveFrame]);
-  const folderLayouts = (0, import_react13.useMemo)(() => {
+  const folderLayouts = (0, import_react15.useMemo)(() => {
     const out = {};
     for (const [groupId, rect] of Object.entries(frameRects)) {
       const members = (membersByGroup.get(groupId) ?? []).map((cardId) => {
@@ -14593,7 +16267,7 @@ function CanvasInner(props) {
     }
     return out;
   }, [frameRects, membersByGroup, visibleCards, draggingCardId, dragCenter, boxes]);
-  const cardLayout = (0, import_react13.useMemo)(() => {
+  const cardLayout = (0, import_react15.useMemo)(() => {
     const out = {};
     for (const layout of Object.values(folderLayouts)) {
       if (layout.free) continue;
@@ -14601,7 +16275,7 @@ function CanvasInner(props) {
     }
     return out;
   }, [folderLayouts]);
-  const memberShift = (0, import_react13.useMemo)(() => {
+  const memberShift = (0, import_react15.useMemo)(() => {
     const out = {};
     if (liveFrame === null) return out;
     const stored = wsFrames[liveFrame.groupId];
@@ -14613,14 +16287,14 @@ function CanvasInner(props) {
     for (const cardId of membersByGroup.get(liveFrame.groupId) ?? []) out[cardId] = { dx, dy };
     return out;
   }, [liveFrame, wsFrames, boxes, membersByGroup]);
-  const foldedCards = (0, import_react13.useMemo)(() => {
+  const foldedCards = (0, import_react15.useMemo)(() => {
     const out = {};
     for (const [groupId, layout] of Object.entries(folderLayouts)) {
       if (layout.folded.length > 0) out[groupId] = layout.folded;
     }
     return out;
   }, [folderLayouts]);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     if (canvasState.phase !== "ready") return;
     if (draggingCardId !== null || liveFrame !== null) return;
     const timer4 = window.setTimeout(() => {
@@ -14635,9 +16309,9 @@ function CanvasInner(props) {
     }, 140);
     return () => window.clearTimeout(timer4);
   }, [cardLayout, canvasState.cards, canvasState.phase, draggingCardId, liveFrame]);
-  const foldedSet = (0, import_react13.useMemo)(() => new Set(Object.values(foldedCards).flat()), [foldedCards]);
-  const autoSyncedRef = (0, import_react13.useRef)(false);
-  (0, import_react13.useEffect)(() => {
+  const foldedSet = (0, import_react15.useMemo)(() => new Set(Object.values(foldedCards).flat()), [foldedCards]);
+  const autoSyncedRef = (0, import_react15.useRef)(false);
+  (0, import_react15.useEffect)(() => {
     if (canvasState.phase !== "ready" || !workspacesReady || autoSyncedRef.current) return;
     if (canvasState.global?.autoAdd !== true) return;
     if (layoutVersion < LAYOUT_VERSION) return;
@@ -14675,7 +16349,7 @@ function CanvasInner(props) {
     }
     if (Object.keys(added).length > 0) canvas.addCards(added);
   }, [canvasState.phase, canvasState.cards, canvasState.global, workspacesReady, layoutVersion, pages, boxes, sessions, sessionWs, boardSessionIds]);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     if (!connecting) return;
     const release = mapUi.claimEscape("connecting");
     const onKeyDown = (event) => {
@@ -14696,7 +16370,7 @@ function CanvasInner(props) {
       release();
     };
   }, [connecting]);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     const onKeyDown = (event) => {
       if (!(event.metaKey || event.ctrlKey) || event.code !== "KeyZ") return;
       const target = event.target;
@@ -14711,7 +16385,7 @@ function CanvasInner(props) {
       window.removeEventListener("keydown", onKeyDown, { capture: true });
     };
   }, []);
-  const liveSelectedIds = (0, import_react13.useMemo)(() => {
+  const liveSelectedIds = (0, import_react15.useMemo)(() => {
     const next = /* @__PURE__ */ new Set();
     for (const id2 of selectedIds) {
       if (id2.startsWith("frame-")) {
@@ -14722,7 +16396,7 @@ function CanvasInner(props) {
     }
     return next;
   }, [selectedIds, visibleCards, frameRects]);
-  const liveSelectedEdgeIds = (0, import_react13.useMemo)(() => {
+  const liveSelectedEdgeIds = (0, import_react15.useMemo)(() => {
     const next = /* @__PURE__ */ new Set();
     for (const id2 of selectedEdgeIds) {
       if (canvasState.edges[id2] !== void 0) next.add(id2);
@@ -14730,7 +16404,7 @@ function CanvasInner(props) {
     return next;
   }, [selectedEdgeIds, canvasState.edges]);
   const hasSelection = liveSelectedIds.size > 0 || liveSelectedEdgeIds.size > 0;
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     if (!hasSelection) return;
     const release = mapUi.claimEscape("selection");
     const onKeyDown = (event) => {
@@ -14759,7 +16433,7 @@ function CanvasInner(props) {
       release();
     };
   });
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     if (!batchMode) return;
     const release = mapUi.claimEscape("batch-mode");
     const onKeyDown = (event) => {
@@ -14852,7 +16526,7 @@ function CanvasInner(props) {
     if (status?.completionUnread === true || finishedById.has(sessionId)) return "done";
     return void 0;
   };
-  const priorityEntries = (0, import_react13.useMemo)(() => {
+  const priorityEntries = (0, import_react15.useMemo)(() => {
     const rows = [];
     for (const [cardId, card] of Object.entries(visibleCards)) {
       if (card.boardId !== INBOX_BOARD_ID || card.priority === void 0) continue;
@@ -14869,15 +16543,49 @@ function CanvasInner(props) {
     }
     return rows;
   }, [visibleCards, boxes, sessionWs, activePage, sessions, renamedTitles, previews]);
-  const focusCard = (0, import_react13.useCallback)((cardId) => {
+  const focusCard = (0, import_react15.useCallback)((cardId) => {
     const slot = cardLayout[cardId];
     const card = visibleCards[cardId];
     const point = slot ?? (card === void 0 ? void 0 : { x: card.x, y: card.y });
     setSelectedIds([cardId]);
+    setHighlightedCardId(cardId);
+    if (highlightTimer.current !== void 0) clearTimeout(highlightTimer.current);
+    highlightTimer.current = setTimeout(() => {
+      setHighlightedCardId(null);
+    }, 2400);
     if (point === void 0) return;
     setCenter(point.x + CARD_W / 2, point.y + CARD_H / 2, { zoom: getZoom(), duration: 320 });
   }, [cardLayout, visibleCards, setCenter, getZoom, setSelectedIds]);
-  const liveNodes = (0, import_react13.useMemo)(() => {
+  const jumpToCard = (0, import_react15.useCallback)((cardId) => {
+    const card = canvasState.cards[cardId];
+    if (card === void 0) return;
+    const targetPage = pageOfCard(card, boxes, sessionWs);
+    if (targetPage !== activePage) {
+      pendingFocusCardRef.current = cardId;
+      canvas.setActivePage(targetPage);
+      return;
+    }
+    focusCard(cardId);
+  }, [canvasState.cards, boxes, sessionWs, activePage, focusCard]);
+  (0, import_react15.useEffect)(() => {
+    const pending = pendingFocusCardRef.current;
+    if (pending === null) return;
+    const card = visibleCards[pending];
+    if (card === void 0) return;
+    pendingFocusCardRef.current = null;
+    const id2 = window.setTimeout(() => {
+      focusCard(pending);
+    }, 60);
+    return () => {
+      window.clearTimeout(id2);
+    };
+  }, [activePage, visibleCards, focusCard]);
+  const cardSessionIds = (0, import_react15.useMemo)(() => {
+    const set3 = /* @__PURE__ */ new Set();
+    for (const card of Object.values(canvasState.cards)) set3.add(card.sessionId);
+    return set3;
+  }, [canvasState.cards]);
+  const liveNodes = (0, import_react15.useMemo)(() => {
     const wsColors = canvasState.global?.wsColors ?? {};
     const frameNodes = Object.entries(frameRects).map(([groupId, rect]) => {
       const members = membersByGroup.get(groupId) ?? [];
@@ -14943,7 +16651,9 @@ function CanvasInner(props) {
         ...interruptedById.has(card.sessionId) ? { interrupted: true } : {},
         ...currentSessionId() === card.sessionId ? { current: true } : {},
         ...card.priority !== void 0 ? { priority: card.priority } : {},
-        ...archivedSet.has(card.sessionId) ? { archived: true } : {}
+        ...archivedSet.has(card.sessionId) ? { archived: true } : {},
+        ...reportsSnap.bySession[card.sessionId] !== void 0 ? { reports: reportsSnap.bySession[card.sessionId] } : {},
+        ...highlightedCardId === cardId ? { highlighted: true } : {}
       };
       return {
         id: cardId,
@@ -14997,8 +16707,8 @@ function CanvasInner(props) {
       };
     });
     return [...frameNodes, ...cardNodes, ...stackNodes];
-  }, [frameRects, folderLayouts, foldedCards, foldedSet, cardLayout, draggingCardId, memberShift, membersByGroup, wsTitles, boxes, visibleCards, canvasState.digests, canvasState.global, sessions, statusById, alertById, finishedById, interruptedById, draftSessions, previews, renamedTitles, liveSelectedIds, batchMode, batchPicks, archivedSet, locale]);
-  const sessionIdToCardId = (0, import_react13.useMemo)(() => {
+  }, [frameRects, folderLayouts, foldedCards, foldedSet, cardLayout, draggingCardId, memberShift, membersByGroup, wsTitles, boxes, visibleCards, canvasState.digests, canvasState.global, sessions, statusById, alertById, finishedById, interruptedById, draftSessions, previews, renamedTitles, liveSelectedIds, batchMode, batchPicks, archivedSet, locale, reportsSnap.version, highlightedCardId]);
+  const sessionIdToCardId = (0, import_react15.useMemo)(() => {
     const index2 = /* @__PURE__ */ new Map();
     for (const [cardId, card] of Object.entries(visibleCards)) {
       if (!index2.has(card.sessionId)) index2.set(card.sessionId, cardId);
@@ -15032,8 +16742,8 @@ function CanvasInner(props) {
   };
   const CARD_PAINTED_W = 250;
   const CARD_PAINTED_H = 129;
-  const [boardTick, setBoardTick] = (0, import_react13.useState)(0);
-  (0, import_react13.useEffect)(() => {
+  const [boardTick, setBoardTick] = (0, import_react15.useState)(0);
+  (0, import_react15.useEffect)(() => {
     const timer4 = window.setTimeout(() => setBoardTick((value2) => value2 + 1), 150);
     return () => window.clearTimeout(timer4);
   }, []);
@@ -15071,7 +16781,7 @@ function CanvasInner(props) {
     const picked = sideHandles(fromCardId, toCardId);
     return { sourceHandle: picked.fromHandle, targetHandle: picked.toHandle };
   };
-  const liveEdges = (0, import_react13.useMemo)(() => {
+  const liveEdges = (0, import_react15.useMemo)(() => {
     const out = [];
     const present = new Set(Object.keys(visibleCards).filter((cardId) => !foldedSet.has(cardId)));
     const explicitPairs = /* @__PURE__ */ new Set();
@@ -15175,7 +16885,7 @@ function CanvasInner(props) {
     }
     return out;
   }, [visibleCards, canvasState.edges, sessions, sessionIdToCardId, liveSelectedEdgeIds, foldedSet, locale, pushEpoch, lineageHidden, liveNodes, boardTick]);
-  const drawerWireLinks = (0, import_react13.useMemo)(() => {
+  const drawerWireLinks = (0, import_react15.useMemo)(() => {
     if (drawer === null) return [];
     const layout = folderLayouts[drawer.groupId];
     const inFolder = new Set(layout === void 0 ? [] : [...layout.shown, ...layout.folded]);
@@ -15315,8 +17025,8 @@ function CanvasInner(props) {
     }
     if (removedIds.length > 0) canvas.removeEdges(removedIds);
   };
-  const mountedRef = (0, import_react13.useRef)(true);
-  (0, import_react13.useEffect)(() => {
+  const mountedRef = (0, import_react15.useRef)(true);
+  (0, import_react15.useEffect)(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
@@ -15331,9 +17041,9 @@ function CanvasInner(props) {
       setToast(null);
     }, 4e3);
   };
-  const showToastRef = (0, import_react13.useRef)(showToast);
+  const showToastRef = (0, import_react15.useRef)(showToast);
   showToastRef.current = showToast;
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     const onToast = (event) => {
       const detail = event.detail;
       if (typeof detail === "string") showToastRef.current(detail);
@@ -15364,10 +17074,14 @@ function CanvasInner(props) {
     const width = CARD_W * 2 + GAP_X + FRAME_PAD * 2;
     createBoxAt(centre.x - width / 2, centre.y - MIN_FRAME_HEIGHT / 2);
   };
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     canvasActions.setCreateBox(createBoxHere);
+    canvasActions.setFocusCard(jumpToCard);
+    canvasActions.setToast(showToast);
     return () => {
       canvasActions.setCreateBox(void 0);
+      canvasActions.setFocusCard(void 0);
+      canvasActions.setToast(void 0);
     };
   });
   const createLinkEdge = (fromCardId, toCardId, handles) => {
@@ -15521,7 +17235,7 @@ function CanvasInner(props) {
     agent: hit.agent,
     depth: hit.depth
   });
-  (0, import_react13.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     setTitleResolver((sessionId) => renamedTitles[sessionId] ?? sessions.byId[sessionId]?.displayTitle);
     setCardTable(Object.entries(canvasState.cards).map(([cardId, card]) => ({
       cardId,
@@ -15579,6 +17293,7 @@ function CanvasInner(props) {
         // and marks the conversation the map was opened from.
         selected: batchMode ? batchPicks.has(cardId) : liveSelectedIds.has(cardId),
         current: currentSessionId() === card.sessionId,
+        ...reportsSnap.bySession[card.sessionId] !== void 0 ? { reports: reportsSnap.bySession[card.sessionId] } : {},
         // The grid draws these as lines; inside the drawer they have to be
         // spelled out, otherwise a pushed digest looks like it came from nowhere.
         links: folderLinks(groupId, cardId)
@@ -15620,7 +17335,7 @@ function CanvasInner(props) {
       canvas.moveCard(id2, point.x, point.y);
     });
   };
-  const selectedCardIds = (0, import_react13.useMemo)(
+  const selectedCardIds = (0, import_react15.useMemo)(
     () => [...batchPicks].filter((id2) => visibleCards[id2] !== void 0),
     [batchPicks, visibleCards]
   );
@@ -15701,7 +17416,7 @@ function CanvasInner(props) {
       view: "root"
     });
   };
-  const menuState = (0, import_react13.useMemo)(() => {
+  const menuState = (0, import_react15.useMemo)(() => {
     if (menu === null) return null;
     const close = () => {
       setMenu(null);
@@ -15918,6 +17633,16 @@ function CanvasInner(props) {
         }
       });
       items.push({
+        key: "reports",
+        icon: "digest",
+        label: t("menu.reports"),
+        onPick: () => {
+          close();
+          if (card === void 0) return;
+          reportsUi.openDrawer(card.sessionId);
+        }
+      });
+      items.push({
         key: "archive",
         icon: "archive",
         label: t("menu.archive"),
@@ -16061,7 +17786,7 @@ function CanvasInner(props) {
   }, [menu, workspaces.items, sessions, boardSessionIds, boxes, pages, activePage, wsTitles, canvasState.cards, canvasState.edges, canvasState.digests, workspaces.archivedSessionIds, locale]);
   const savedCamera = canvas.savedCamera(pageCameraKey(activePage));
   const hasContent = Object.keys(visibleCards).length > 0 || Object.keys(frameRects).length > 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
     "div",
     {
       ref: wrapperRef,
@@ -16095,7 +17820,7 @@ function CanvasInner(props) {
         if (menu !== null) setMenu(null);
       },
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
           index,
           {
             nodes,
@@ -16163,15 +17888,15 @@ function CanvasInner(props) {
             proOptions: { hideAttribution: true },
             ...savedCamera !== void 0 ? { defaultViewport: savedCamera } : { fitView: hasContent },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Background, { variant: BackgroundVariant.Dots, gap: GRID, size: 1 }),
-              /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Controls, { showInteractive: false, children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(ControlButton, { title: t("map.zoom100"), onClick: () => {
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Background, { variant: BackgroundVariant.Dots, gap: GRID, size: 1 }),
+              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Controls, { showInteractive: false, children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(ControlButton, { title: t("map.zoom100"), onClick: () => {
                 void zoomTo(1, { duration: 200 });
-              }, children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: talk_pages_default["zoomResetLabel"], children: "1:1" }) }) })
+              }, children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: talk_pages_default["zoomResetLabel"], children: "1:1" }) }) })
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(PriorityRail, { entries: priorityEntries, cardWidth: CARD_W, onFocus: focusCard }),
-        batchMode ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(PriorityRail, { entries: priorityEntries, cardWidth: CARD_W, onFocus: focusCard }),
+        batchMode ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           BatchBar,
           {
             count: selectedCardIds.length,
@@ -16188,14 +17913,14 @@ function CanvasInner(props) {
             }
           }
         ) : null,
-        hasContent ? null : /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: talk_pages_default["emptyHint"], children: t("map.empty") }),
-        menuState !== null ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(ContextMenu, { menu: menuState, onClose: () => {
+        hasContent ? null : /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: talk_pages_default["emptyHint"], children: t("map.empty") }),
+        menuState !== null ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(ContextMenu, { menu: menuState, onClose: () => {
           setMenu(null);
         } }, menu?.view ?? "root") : null,
-        pendingSpawn !== null ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(SpawnPreview, { pending: pendingSpawn, onClose: () => {
+        pendingSpawn !== null ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(SpawnPreview, { pending: pendingSpawn, onClose: () => {
           setPendingSpawn(null);
         } }) : null,
-        digestTarget !== null ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+        digestTarget !== null ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           DigestDialog,
           {
             title: digestTarget.title,
@@ -16205,7 +17930,7 @@ function CanvasInner(props) {
             }
           }
         ) : null,
-        renameTarget !== null ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+        renameTarget !== null ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           RenameDialog,
           {
             target: renameTarget,
@@ -16222,7 +17947,7 @@ function CanvasInner(props) {
             }
           }
         ) : null,
-        activeDrawer !== null ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+        activeDrawer !== null ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
           StackDrawer,
           {
             workspaceTitle: boxes[activeDrawer.groupId]?.title ?? wsTitles.get(activeDrawer.groupId) ?? t("frame.unknown"),
@@ -16247,16 +17972,41 @@ function CanvasInner(props) {
             onClose: closeDrawer
           }
         ) : null,
-        toast !== null ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: talk_pages_default["toast"], children: toast }) : null
+        reportsUiState.unreadOpen ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+          UnreadReportsPanel,
+          {
+            cards: canvasState.cards,
+            boxes,
+            titleOfSession: (sessionId) => renamedTitles[sessionId] ?? sessions.byId[sessionId]?.displayTitle ?? sessionId,
+            onFocusCard: jumpToCard,
+            onClose: () => {
+              reportsUi.setUnreadOpen(false);
+            }
+          }
+        ) : null,
+        reportsUiState.drawerSessionId !== null ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+          ReportDrawer,
+          {
+            sessionId: reportsUiState.drawerSessionId,
+            title: renamedTitles[reportsUiState.drawerSessionId] ?? sessions.byId[reportsUiState.drawerSessionId]?.displayTitle ?? reportsUiState.drawerSessionId,
+            digest: canvasState.digests[reportsUiState.drawerSessionId],
+            highlightPath: reportsUiState.highlightPath,
+            cardSessionIds,
+            onClose: () => {
+              reportsUi.closeDrawer();
+            }
+          }
+        ) : null,
+        toast !== null ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: talk_pages_default["toast"], children: toast }) : null
       ]
     }
   );
 }
 function BatchBar(props) {
-  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: talk_pages_default["batchBar"], role: "toolbar", "aria-label": t("batch.title"), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: talk_pages_default["batchCount"], children: t("batch.count", { n: String(props.count) }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { className: talk_pages_default["batchSpace"] }),
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: talk_pages_default["batchBar"], role: "toolbar", "aria-label": t("batch.title"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: talk_pages_default["batchCount"], children: t("batch.count", { n: String(props.count) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: talk_pages_default["batchSpace"] }),
+    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
       "button",
       {
         type: "button",
@@ -16266,7 +18016,7 @@ function BatchBar(props) {
         children: t("batch.archive")
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
       "button",
       {
         type: "button",
@@ -16276,7 +18026,7 @@ function BatchBar(props) {
         children: t("batch.delete")
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
       "button",
       {
         type: "button",
@@ -16290,18 +18040,18 @@ function BatchBar(props) {
 }
 var DRAW_LINEAGE_LINKS = true;
 function MapCanvas(props) {
-  const canvasState = (0, import_react13.useSyncExternalStore)(canvas.subscribe, canvas.get);
-  (0, import_react13.useEffect)(() => {
+  const canvasState = (0, import_react15.useSyncExternalStore)(canvas.subscribe, canvas.get);
+  (0, import_react15.useEffect)(() => {
     canvas.ensureLoaded();
     canvas.refresh();
     return canvas.connect();
   }, []);
   if (canvasState.phase === "error") {
-    return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: talk_pages_default["canvas"], children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: talk_pages_default["emptyHint"], children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: talk_pages_default["canvas"], children: /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: talk_pages_default["emptyHint"], children: [
       t("map.loadError"),
       " ",
       canvasState.error,
-      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
         "button",
         {
           type: "button",
@@ -16316,45 +18066,45 @@ function MapCanvas(props) {
     ] }) });
   }
   if (canvasState.phase !== "ready") {
-    return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: talk_pages_default["canvas"], children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: talk_pages_default["emptyHint"], children: t("map.loading") }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: talk_pages_default["canvas"], children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: talk_pages_default["emptyHint"], children: t("map.loading") }) });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(ReactFlowProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(CanvasInner, { ...props }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(ReactFlowProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(CanvasInner, { ...props }) });
 }
 
 // src/client/PageTabs.tsx
-var import_react16 = require("react");
+var import_react18 = require("react");
 
 // src/client/ConversationPicker.tsx
-var import_react15 = require("react");
-var import_jsx_runtime17 = require("react/jsx-runtime");
+var import_react17 = require("react");
+var import_jsx_runtime20 = require("react/jsx-runtime");
 var ROW_COLS = 4;
 function ConversationPicker(props) {
   const canvasState = canvas.get();
   const workspaces = props.useWorkspaces((state3) => state3);
   const sessions = props.useSessions((state3) => state3);
-  const sessionPage = (0, import_react15.useMemo)(() => sessionPageIndex(workspaces.items), [workspaces.items]);
-  const archived = (0, import_react15.useMemo)(() => new Set(workspaces.archivedSessionIds ?? []), [workspaces.archivedSessionIds]);
-  const pageTitle = (0, import_react15.useMemo)(
+  const sessionPage = (0, import_react17.useMemo)(() => sessionPageIndex(workspaces.items), [workspaces.items]);
+  const archived = (0, import_react17.useMemo)(() => new Set(workspaces.archivedSessionIds ?? []), [workspaces.archivedSessionIds]);
+  const pageTitle = (0, import_react17.useMemo)(
     () => new Map(workspaces.items.map((item) => [item.workspaceId, item.title])),
     [workspaces.items]
   );
-  const onMap = (0, import_react15.useMemo)(() => {
+  const onMap = (0, import_react17.useMemo)(() => {
     const out = /* @__PURE__ */ new Map();
     for (const [cardId, card] of Object.entries(canvasState.cards)) out.set(card.sessionId, cardId);
     return out;
   }, [canvasState.cards]);
-  const rows = (0, import_react15.useMemo)(() => sessions.ids.map((id2) => ({ id: id2, summary: sessions.byId[id2] })).filter((entry) => entry.summary !== void 0 && !entry.summary.blank && entry.summary.origin !== "subagent").map(({ id: id2, summary }) => ({
+  const rows = (0, import_react17.useMemo)(() => sessions.ids.map((id2) => ({ id: id2, summary: sessions.byId[id2] })).filter((entry) => entry.summary !== void 0 && !entry.summary.blank && entry.summary.origin !== "subagent").map(({ id: id2, summary }) => ({
     id: id2,
     title: summary.displayTitle,
     pageId: sessionPage.get(id2) ?? UNSORTED_PAGE_ID,
     archived: archived.has(id2),
     updatedAt: summary.updatedAt
   })).sort((a, b) => b.updatedAt - a.updatedAt), [sessions, sessionPage, archived]);
-  const [picked, setPicked] = (0, import_react15.useState)(() => new Set(onMap.keys()));
-  const [query, setQuery] = (0, import_react15.useState)("");
-  const [filter2, setFilter] = (0, import_react15.useState)("all");
+  const [picked, setPicked] = (0, import_react17.useState)(() => new Set(onMap.keys()));
+  const [query, setQuery] = (0, import_react17.useState)("");
+  const [filter2, setFilter] = (0, import_react17.useState)("all");
   const autoAdd = canvasState.global?.autoAdd === true;
-  (0, import_react15.useEffect)(() => {
+  (0, import_react17.useEffect)(() => {
     const release = mapUi.claimEscape("conversation-picker");
     const onKeyDown = (event) => {
       if (event.key !== "Escape") return;
@@ -16367,7 +18117,7 @@ function ConversationPicker(props) {
       release();
     };
   }, []);
-  const shown = (0, import_react15.useMemo)(() => {
+  const shown = (0, import_react17.useMemo)(() => {
     const needle = query.trim().toLowerCase();
     return rows.filter((row) => {
       if (needle !== "" && !row.title.toLowerCase().includes(needle)) return false;
@@ -16377,7 +18127,7 @@ function ConversationPicker(props) {
       return true;
     });
   }, [rows, query, filter2, onMap]);
-  const groups = (0, import_react15.useMemo)(() => {
+  const groups = (0, import_react17.useMemo)(() => {
     const order = new Map(workspaces.items.map((item, index2) => [item.workspaceId, index2]));
     const byPage = /* @__PURE__ */ new Map();
     for (const row of shown) byPage.set(row.pageId, [...byPage.get(row.pageId) ?? [], row]);
@@ -16442,15 +18192,15 @@ function ConversationPicker(props) {
     ["off", "picker.filterOff"],
     ["archived", "picker.filterArchived"]
   ];
-  return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["pickerMask"], onMouseDown: (event) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: talk_pages_default["pickerMask"], onMouseDown: (event) => {
     if (event.target === event.currentTarget) props.onClose();
-  }, children: /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["picker"], role: "dialog", "aria-label": t("picker.title"), "data-talkmap-picker": "", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["pickerHead"], children: [
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["pickerTitle"], children: t("picker.title") }),
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("button", { type: "button", className: talk_pages_default["pickerClose"], onClick: props.onClose, "aria-label": t("picker.cancel"), children: "✕" })
+  }, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: talk_pages_default["picker"], role: "dialog", "aria-label": t("picker.title"), "data-talkmap-picker": "", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: talk_pages_default["pickerHead"], children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: talk_pages_default["pickerTitle"], children: t("picker.title") }),
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: talk_pages_default["pickerClose"], onClick: props.onClose, "aria-label": t("picker.cancel"), children: "✕" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["pickerTools"], children: [
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: talk_pages_default["pickerTools"], children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
         "input",
         {
           className: talk_pages_default["pickerSearch"],
@@ -16462,7 +18212,7 @@ function ConversationPicker(props) {
           }
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["pickerFilters"], children: filters.map(([key, label]) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: talk_pages_default["pickerFilters"], children: filters.map(([key, label]) => /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
         "button",
         {
           type: "button",
@@ -16474,32 +18224,32 @@ function ConversationPicker(props) {
         },
         key
       )) }),
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["pickerBulk"], children: [
-        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("button", { type: "button", className: talk_pages_default["pickerLink"], onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: talk_pages_default["pickerBulk"], children: [
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: talk_pages_default["pickerLink"], onClick: () => {
           setShown(true);
         }, children: t("picker.selectShown") }),
-        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("button", { type: "button", className: talk_pages_default["pickerLink"], onClick: () => {
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: talk_pages_default["pickerLink"], onClick: () => {
           setShown(false);
         }, children: t("picker.clearShown") })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["pickerList"], children: [
-      groups.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["pickerEmpty"], children: t("picker.empty") }) : null,
-      groups.map(([pageId, items]) => /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["pickerGroup"], children: [
-        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: talk_pages_default["pickerGroupTitle"], children: pageTitle.get(pageId) ?? t("page.unsorted") }),
-        items.map((row) => /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("label", { className: talk_pages_default["pickerRow"], "data-talkmap-picker-row": row.id, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("input", { type: "checkbox", checked: picked.has(row.id), onChange: () => {
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: talk_pages_default["pickerList"], children: [
+      groups.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: talk_pages_default["pickerEmpty"], children: t("picker.empty") }) : null,
+      groups.map(([pageId, items]) => /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: talk_pages_default["pickerGroup"], children: [
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: talk_pages_default["pickerGroupTitle"], children: pageTitle.get(pageId) ?? t("page.unsorted") }),
+        items.map((row) => /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("label", { className: talk_pages_default["pickerRow"], "data-talkmap-picker-row": row.id, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("input", { type: "checkbox", checked: picked.has(row.id), onChange: () => {
             toggle(row.id);
           } }),
-          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["pickerRowTitle"], children: row.title }),
-          row.archived ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["pickerTag"], children: t("picker.archivedTag") }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["pickerTime"], children: relativeTime(row.updatedAt) })
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: talk_pages_default["pickerRowTitle"], children: row.title }),
+          row.archived ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: talk_pages_default["pickerTag"], children: t("picker.archivedTag") }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: talk_pages_default["pickerTime"], children: relativeTime(row.updatedAt) })
         ] }, row.id))
       ] }, pageId))
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: talk_pages_default["pickerFoot"], children: [
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("label", { className: talk_pages_default["pickerAuto"], children: [
-        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: talk_pages_default["pickerFoot"], children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("label", { className: talk_pages_default["pickerAuto"], children: [
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
           "input",
           {
             type: "checkbox",
@@ -16511,24 +18261,24 @@ function ConversationPicker(props) {
         ),
         t("picker.autoAdd")
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { className: talk_pages_default["pickerCount"], children: t("picker.selected", { n: String(picked.size) }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("button", { type: "button", className: talk_pages_default["pickerCancel"], onClick: props.onClose, children: t("picker.cancel") }),
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("button", { type: "button", className: talk_pages_default["pickerApply"], onClick: apply2, "data-talkmap-picker-apply": "", children: t("picker.apply") })
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: talk_pages_default["pickerCount"], children: t("picker.selected", { n: String(picked.size) }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: talk_pages_default["pickerCancel"], onClick: props.onClose, children: t("picker.cancel") }),
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: talk_pages_default["pickerApply"], onClick: apply2, "data-talkmap-picker-apply": "", children: t("picker.apply") })
     ] })
   ] }) });
 }
 
 // src/client/PageTabs.tsx
-var import_jsx_runtime18 = require("react/jsx-runtime");
+var import_jsx_runtime21 = require("react/jsx-runtime");
 function PageTabs(props) {
-  const canvasState = (0, import_react16.useSyncExternalStore)(canvas.subscribe, canvas.get);
-  (0, import_react16.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
+  const canvasState = (0, import_react18.useSyncExternalStore)(canvas.subscribe, canvas.get);
+  (0, import_react18.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
   const workspaces = props.useWorkspaces((state3) => state3);
   const sessions = props.useSessions((state3) => state3);
   const boxes = canvasState.global?.boxes;
   const activePageStored = canvasState.global?.activePage;
-  const sessionPage = (0, import_react16.useMemo)(() => sessionPageIndex(workspaces.items), [workspaces.items]);
-  const pages = (0, import_react16.useMemo)(() => buildPages({
+  const sessionPage = (0, import_react18.useMemo)(() => sessionPageIndex(workspaces.items), [workspaces.items]);
+  const pages = (0, import_react18.useMemo)(() => buildPages({
     workspaces: workspaces.items,
     cards: canvasState.cards,
     boxes,
@@ -16540,11 +18290,20 @@ function PageTabs(props) {
   }), [workspaces.items, canvasState.cards, boxes, sessionPage, sessions, activePageStored]);
   const activePage = resolveActivePage(canvasState.global, pages);
   const snap2 = canvasState.global?.snap !== false;
-  const [picking, setPicking] = (0, import_react16.useState)(false);
-  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: talk_pages_default["pageTabs"], role: "tablist", "aria-label": t("page.tabs"), "data-talkmap-pages": "", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("div", { className: talk_pages_default["pageTabScroll"], children: pages.map((page) => {
+  const [picking, setPicking] = (0, import_react18.useState)(false);
+  const reportsSnap = (0, import_react18.useSyncExternalStore)(reportsStore.subscribe, reportsStore.getSnapshot);
+  const reportsUiState = (0, import_react18.useSyncExternalStore)(reportsUi.subscribe, reportsUi.getSnapshot);
+  const unreadCount = (0, import_react18.useMemo)(() => {
+    let n = 0;
+    for (const { entry } of reportsStore.allEntries()) {
+      if (entry.countsForUnread && (entry.status === "unread" || entry.status === "updated")) n += 1;
+    }
+    return n;
+  }, [reportsSnap.version]);
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: talk_pages_default["pageTabs"], role: "tablist", "aria-label": t("page.tabs"), "data-talkmap-pages": "", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: talk_pages_default["pageTabScroll"], children: pages.map((page) => {
       const active = page.id === activePage;
-      return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+      return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
         "button",
         {
           type: "button",
@@ -16558,15 +18317,30 @@ function PageTabs(props) {
             canvas.setActivePage(page.id);
           },
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: talk_pages_default["pageTabTitle"], children: page.title }),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: talk_pages_default["pageTabCount"], children: page.count })
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: talk_pages_default["pageTabTitle"], children: page.title }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: talk_pages_default["pageTabCount"], children: page.count })
           ]
         },
         page.id
       );
     }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: talk_pages_default["pageTabsSpace"] }),
-    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: talk_pages_default["pageTabsSpace"] }),
+    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      "button",
+      {
+        type: "button",
+        className: `${talk_pages_default["pageAction"]}${reportsUiState.unreadOpen ? ` ${talk_pages_default["pageActionOn"]}` : ""}${unreadCount > 0 ? ` ${talk_pages_default["reportUnreadBtnActive"]}` : ""}`,
+        "aria-pressed": reportsUiState.unreadOpen,
+        title: t("report.unreadPanelTitle"),
+        "data-talkmap-unread-btn": "",
+        "data-talkmap-unread-count": unreadCount,
+        onClick: () => {
+          reportsUi.toggleUnread();
+        },
+        children: t("report.unreadBtn", { n: String(unreadCount) })
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
       "button",
       {
         type: "button",
@@ -16579,7 +18353,7 @@ function PageTabs(props) {
         children: t("picker.button")
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
       "button",
       {
         type: "button",
@@ -16593,7 +18367,7 @@ function PageTabs(props) {
         children: t("page.snap")
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
       "button",
       {
         type: "button",
@@ -16606,18 +18380,18 @@ function PageTabs(props) {
         children: t("page.newBox")
       }
     ),
-    picking ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(ConversationPicker, { ...props, onClose: () => {
+    picking ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(ConversationPicker, { ...props, onClose: () => {
       setPicking(false);
     } }) : null
   ] });
 }
 
 // src/client/MapOverlay.tsx
-var import_jsx_runtime19 = require("react/jsx-runtime");
+var import_jsx_runtime22 = require("react/jsx-runtime");
 function FontSizeButtons() {
-  const step2 = (0, import_react17.useSyncExternalStore)(fontScale.subscribe, fontScale.getSnapshot);
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: talk_pages_default["fontGroup"], role: "group", "aria-label": t("font.group"), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+  const step2 = (0, import_react19.useSyncExternalStore)(fontScale.subscribe, fontScale.getSnapshot);
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: talk_pages_default["fontGroup"], role: "group", "aria-label": t("font.group"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
       "button",
       {
         type: "button",
@@ -16629,12 +18403,12 @@ function FontSizeButtons() {
           fontScale.decrease();
         },
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: talk_pages_default["fontGlyphSmall"], children: "A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: talk_pages_default["fontSign"], children: "−" })
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: talk_pages_default["fontGlyphSmall"], children: "A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: talk_pages_default["fontSign"], children: "−" })
         ]
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
       "button",
       {
         type: "button",
@@ -16646,12 +18420,12 @@ function FontSizeButtons() {
           fontScale.increase();
         },
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: talk_pages_default["fontGlyphLarge"], children: "A" }),
-          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: talk_pages_default["fontSign"], children: "+" })
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: talk_pages_default["fontGlyphLarge"], children: "A" }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: talk_pages_default["fontSign"], children: "+" })
         ]
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
       "button",
       {
         type: "button",
@@ -16668,16 +18442,21 @@ function FontSizeButtons() {
   ] });
 }
 function BackIcon() {
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("path", { d: "M15 5l-7 7 7 7" }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("path", { d: "M15 5l-7 7 7 7" }) });
 }
 function CloseIcon() {
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("path", { d: "M6 6l12 12M18 6L6 18" }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("path", { d: "M6 6l12 12M18 6L6 18" }) });
 }
 function MapOverlay(props) {
-  (0, import_react17.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
-  const fontStep = (0, import_react17.useSyncExternalStore)(fontScale.subscribe, fontScale.getSnapshot);
+  (0, import_react19.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
+  const fontStep = (0, import_react19.useSyncExternalStore)(fontScale.subscribe, fontScale.getSnapshot);
   const archivedIds = props.useWorkspaces((state3) => state3.archivedSessionIds);
-  (0, import_react17.useEffect)(() => {
+  const workspaceItems = props.useWorkspaces((state3) => state3.items);
+  (0, import_react19.useEffect)(() => {
+    const roots = workspaceItems.map((item) => item.path).filter((p) => typeof p === "string" && p !== "");
+    reportsStore.ensureRoots(roots);
+  }, [workspaceItems]);
+  (0, import_react19.useEffect)(() => {
     mapUi.setOpen(true);
     hideSidebarForMap();
     return () => {
@@ -16685,7 +18464,7 @@ function MapOverlay(props) {
       restoreSidebarAfterMap();
     };
   }, []);
-  (0, import_react17.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     const onKeyDown = (event) => {
       if (event.key !== "Escape") return;
       if (mapUi.escapeClaimed()) return;
@@ -16697,7 +18476,7 @@ function MapOverlay(props) {
       window.removeEventListener("keydown", onKeyDown, { capture: true });
     };
   }, []);
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
     "div",
     {
       className: talk_pages_default["panel"],
@@ -16706,8 +18485,8 @@ function MapOverlay(props) {
       "aria-label": t("map.title"),
       style: { "--tm-font-step": `${fontStep}px` },
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: talk_pages_default["header"], "data-window-drag": "", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: talk_pages_default["header"], "data-window-drag": "", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
             "button",
             {
               type: "button",
@@ -16716,13 +18495,13 @@ function MapOverlay(props) {
               "aria-label": t("map.back"),
               onClick: closeMapPanel,
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(BackIcon, {}),
-                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t("map.back") })
+                /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(BackIcon, {}),
+                /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: t("map.back") })
               ]
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: talk_pages_default["headerSpace"] }),
-          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: talk_pages_default["headerSpace"] }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
             GlobalSearch,
             {
               onOpenSession: (sessionId) => {
@@ -16738,8 +18517,8 @@ function MapOverlay(props) {
               }
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(FontSizeButtons, {}),
-          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(FontSizeButtons, {}),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
             "button",
             {
               type: "button",
@@ -16747,37 +18526,37 @@ function MapOverlay(props) {
               title: t("map.close"),
               "aria-label": t("map.close"),
               onClick: closeMapPanel,
-              children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(CloseIcon, {})
+              children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(CloseIcon, {})
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(PageTabs, { ...props }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(MapCanvas, { ...props })
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(PageTabs, { ...props }),
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(MapCanvas, { ...props })
       ]
     }
   );
 }
 
 // src/client/MapToggleButton.tsx
-var import_react18 = require("react");
-var import_jsx_runtime20 = require("react/jsx-runtime");
+var import_react20 = require("react");
+var import_jsx_runtime23 = require("react/jsx-runtime");
 function MapIcon() {
-  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("svg", { className: talk_pages_default["toggleIcon"], viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("path", { d: "M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" }),
-    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("path", { d: "M9 4v14" }),
-    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("path", { d: "M15 6v14" })
+  return /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("svg", { className: talk_pages_default["toggleIcon"], viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("path", { d: "M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" }),
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("path", { d: "M9 4v14" }),
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("path", { d: "M15 6v14" })
   ] });
 }
 function MapToggleButton(props) {
-  const open = (0, import_react18.useSyncExternalStore)(mapUi.subscribe, () => mapUi.get().open);
-  const locale = (0, import_react18.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
+  const open = (0, import_react20.useSyncExternalStore)(mapUi.subscribe, () => mapUi.get().open);
+  const locale = (0, import_react20.useSyncExternalStore)(subscribeLocale, activeLocale, activeLocale);
   const wide = props.wide;
-  (0, import_react18.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     reportSidebarWide(wide);
   }, [wide]);
   const classNames = [wide ? talk_pages_default["toggleRow"] : talk_pages_default["toggleButton"]];
   if (open) classNames.push(talk_pages_default["toggleButtonActive"]);
-  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(
     "button",
     {
       type: "button",
@@ -16790,8 +18569,8 @@ function MapToggleButton(props) {
         mapUi.toggle();
       },
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(MapIcon, {}),
-        wide ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: talk_pages_default["toggleLabel"], children: t("map.toggle") }) : null
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(MapIcon, {}),
+        wide ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("span", { className: talk_pages_default["toggleLabel"], children: t("map.toggle") }) : null
       ]
     }
   );

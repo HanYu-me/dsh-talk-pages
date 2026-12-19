@@ -63,6 +63,9 @@ import {
 import { StackDrawer, type StackEntry } from './StackDrawer.tsx'
 import { StackNode, type StackNodeType } from './StackNode.tsx'
 import { PriorityRail, type PriorityRailEntry } from './PriorityRail.tsx'
+import { ReportDrawer } from './ReportDrawer.tsx'
+import { UnreadReportsPanel } from './UnreadReportsPanel.tsx'
+import { reportsStore, reportsUi } from './reports-store.ts'
 import { useDsDarkTheme } from './use-dark.ts'
 import styles from './talk-pages.module.css'
 
@@ -201,6 +204,11 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
   const connectCancelledRef = useRef(false)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null)
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const pendingFocusCardRef = useRef<string | null>(null)
+  const reportsSnap = useSyncExternalStore(reportsStore.subscribe, reportsStore.getSnapshot)
+  const reportsUiState = useSyncExternalStore(reportsUi.subscribe, reportsUi.getSnapshot)
   const [pendingSpawn, setPendingSpawn] = useState<PendingSpawn | null>(null)
   const [menu, setMenu] = useState<MenuContext | null>(null)
   /** Folder whose stack cell was clicked: the drawer lists all of its cards. */
@@ -896,9 +904,41 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
     const card = visibleCards[cardId]
     const point = slot ?? (card === undefined ? undefined : { x: card.x, y: card.y })
     setSelectedIds([cardId])
+    setHighlightedCardId(cardId)
+    if (highlightTimer.current !== undefined) clearTimeout(highlightTimer.current)
+    highlightTimer.current = setTimeout(() => { setHighlightedCardId(null) }, 2400)
     if (point === undefined) return
     setCenter(point.x + CARD_W / 2, point.y + CARD_H / 2, { zoom: getZoom(), duration: 320 })
   }, [cardLayout, visibleCards, setCenter, getZoom, setSelectedIds])
+
+  /** Focus a card that may live on another page (used by global search & unread panel). */
+  const jumpToCard = useCallback((cardId: string) => {
+    const card = canvasState.cards[cardId]
+    if (card === undefined) return
+    const targetPage = pageOfCard(card, boxes, sessionWs)
+    if (targetPage !== activePage) {
+      pendingFocusCardRef.current = cardId
+      canvas.setActivePage(targetPage)
+      return
+    }
+    focusCard(cardId)
+  }, [canvasState.cards, boxes, sessionWs, activePage, focusCard])
+
+  useEffect(() => {
+    const pending = pendingFocusCardRef.current
+    if (pending === null) return
+    const card = visibleCards[pending]
+    if (card === undefined) return
+    pendingFocusCardRef.current = null
+    const id = window.setTimeout(() => { focusCard(pending) }, 60)
+    return () => { window.clearTimeout(id) }
+  }, [activePage, visibleCards, focusCard])
+
+  const cardSessionIds = useMemo<ReadonlySet<string>>(() => {
+    const set = new Set<string>()
+    for (const card of Object.values(canvasState.cards)) set.add(card.sessionId)
+    return set
+  }, [canvasState.cards])
 
   const liveNodes = useMemo<TalkMapNode[]>(() => {
     const wsColors = canvasState.global?.wsColors ?? {}
@@ -969,6 +1009,8 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
           ...(currentSessionId() === card.sessionId ? { current: true } : {}),
           ...(card.priority !== undefined ? { priority: card.priority } : {}),
           ...(archivedSet.has(card.sessionId) ? { archived: true } : {}),
+          ...(reportsSnap.bySession[card.sessionId] !== undefined ? { reports: reportsSnap.bySession[card.sessionId] } : {}),
+          ...(highlightedCardId === cardId ? { highlighted: true } : {}),
           }
         return {
           id: cardId,
@@ -1032,7 +1074,7 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
       }
     })
     return [...frameNodes, ...cardNodes, ...stackNodes]
-  }, [frameRects, folderLayouts, foldedCards, foldedSet, cardLayout, draggingCardId, memberShift, membersByGroup, wsTitles, boxes, visibleCards, canvasState.digests, canvasState.global, sessions, statusById, alertById, finishedById, interruptedById, draftSessions, previews, renamedTitles, liveSelectedIds, batchMode, batchPicks, archivedSet, locale])
+  }, [frameRects, folderLayouts, foldedCards, foldedSet, cardLayout, draggingCardId, memberShift, membersByGroup, wsTitles, boxes, visibleCards, canvasState.digests, canvasState.global, sessions, statusById, alertById, finishedById, interruptedById, draftSessions, previews, renamedTitles, liveSelectedIds, batchMode, batchPicks, archivedSet, locale, reportsSnap.version, highlightedCardId])
 
   const sessionIdToCardId = useMemo(() => {
     const index = new Map<string, string>()
@@ -1562,7 +1604,13 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
   // viewport through this one registered action.
   useEffect(() => {
     canvasActions.setCreateBox(createBoxHere)
-    return () => { canvasActions.setCreateBox(undefined) }
+    canvasActions.setFocusCard(jumpToCard)
+    canvasActions.setToast(showToast)
+    return () => {
+      canvasActions.setCreateBox(undefined)
+      canvasActions.setFocusCard(undefined)
+      canvasActions.setToast(undefined)
+    }
   })
 
   /** Pick edge anchor sides from the cards' relative placement. */
@@ -1855,6 +1903,7 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
         // and marks the conversation the map was opened from.
         selected: batchMode ? batchPicks.has(cardId) : liveSelectedIds.has(cardId),
         current: currentSessionId() === card.sessionId,
+        ...(reportsSnap.bySession[card.sessionId] !== undefined ? { reports: reportsSnap.bySession[card.sessionId] } : {}),
         // The grid draws these as lines; inside the drawer they have to be
         // spelled out, otherwise a pushed digest looks like it came from nowhere.
         links: folderLinks(groupId, cardId),
@@ -2271,6 +2320,16 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
           })
         },
       })
+      items.push({
+        key: 'reports',
+        icon: 'digest',
+        label: t('menu.reports'),
+        onPick: () => {
+          close()
+          if (card === undefined) return
+          reportsUi.openDrawer(card.sessionId)
+        },
+      })
 
       items.push({
         key: 'archive',
@@ -2627,6 +2686,29 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
               onFetchContext={(sessionId, seq, query) => fetchSearchContext(sessionId, seq, query)}
               onFetchSessionHits={(sessionId, query) => fetchSessionHits(sessionId, query)}
               onClose={closeDrawer}
+            />
+          )
+        : null}
+      {reportsUiState.unreadOpen
+        ? (
+            <UnreadReportsPanel
+              cards={canvasState.cards}
+              boxes={boxes}
+              titleOfSession={sessionId => renamedTitles[sessionId] ?? sessions.byId[sessionId]?.displayTitle ?? sessionId}
+              onFocusCard={jumpToCard}
+              onClose={() => { reportsUi.setUnreadOpen(false) }}
+            />
+          )
+        : null}
+      {reportsUiState.drawerSessionId !== null
+        ? (
+            <ReportDrawer
+              sessionId={reportsUiState.drawerSessionId}
+              title={renamedTitles[reportsUiState.drawerSessionId] ?? sessions.byId[reportsUiState.drawerSessionId]?.displayTitle ?? reportsUiState.drawerSessionId}
+              digest={canvasState.digests[reportsUiState.drawerSessionId]}
+              highlightPath={reportsUiState.highlightPath}
+              cardSessionIds={cardSessionIds}
+              onClose={() => { reportsUi.closeDrawer() }}
             />
           )
         : null}

@@ -3,11 +3,13 @@
  * Same-origin by construction (relative URLs against the serving shell).
  */
 import type { Card, Digest, MapEdgeData, MapGlobal, MapStatePayload } from '../shared/model.ts'
+import type { ReportMarkStatus, ReportMutationResult, ReportsResponse } from './reports-types.ts'
 
 /** Error shape thrown on non-2xx: `code` carries the host's structured
  * error code (e.g. 'session-not-live') when the body provides one. */
 export interface ApiError extends Error {
   code?: string
+  status?: number
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -26,6 +28,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
       }
     } catch { /* body not json */ }
     const error: ApiError = new Error(`${path} → ${response.status} ${detail}`)
+    error.status = response.status
     if (code !== undefined) error.code = code
     throw error
   }
@@ -121,8 +124,40 @@ export const talkMapApi = {
   }> {
     return requestJson('/talk-pages/defaults')
   },
+  /** Fetch tracked report files for one registered workspace root. */
+  getReports(root: string): Promise<ReportsResponse> {
+    return requestJson<ReportsResponse>(`/talk-pages/reports?root=${encodeURIComponent(root)}`)
+  },
+  markReport(path: string, status: ReportMarkStatus): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/mark', { path, status })
+  },
+  markReports(paths: readonly string[], status: ReportMarkStatus): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/mark', { paths: [...paths], status })
+  },
+  noteReport(path: string, note: string): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/note', { path, note })
+  },
+  excludeReport(root: string, rule: string, on: boolean): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/exclude', { root, rule, on })
+  },
+  assignReport(path: string, sessionId: string): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/assign', { path, sessionId })
+  },
+  dismissReport(path: string): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/dismiss', { path })
+  },
+  relinkReport(path: string, newPath: string): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/relink', { path, newPath })
+  },
+  rescanReports(opts: { root?: string; sessionId?: string }): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/rescan', opts)
+  },
+  openReport(path: string, reveal?: boolean): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/open', reveal === true ? { path, reveal: true } : { path })
+  },
   /**
-   * Subscribe to host-side domain changes (multi-tab sync, digest arrivals).
+   * Subscribe to host-side domain changes (multi-tab sync, digest arrivals,
+   * report updates).
    * @returns disposer closing the EventSource.
    */
   subscribeChanges(onChange: (change: {
@@ -130,10 +165,16 @@ export const talkMapApi = {
     key: string
     operation: 'put' | 'deleted'
     value?: unknown
-  }) => void, onReload?: () => void): () => void {
+  }) => void, onReload?: () => void, onReports?: (root: string) => void): () => void {
     const source = new EventSource('/talk-pages/events')
     // The host (agent API) changed things behind our back: re-sync everything.
     source.addEventListener('reload', () => { onReload?.() })
+    source.addEventListener('reports', (event) => {
+      try {
+        const data = JSON.parse((event as MessageEvent).data as string) as { root?: unknown }
+        if (typeof data?.root === 'string' && data.root !== '') onReports?.(data.root)
+      } catch { /* malformed frame — skip */ }
+    })
     source.addEventListener('change', (event) => {
       try {
         onChange(JSON.parse((event as MessageEvent).data as string))

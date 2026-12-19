@@ -59,6 +59,8 @@
   ]
   /** demo=1: fictional showcase data — no real session titles leak into the demo page. */
   const demoMode = new URLSearchParams(location.search).get('demo') === '1' || window.__talkMapDemo === true
+  /** reports=1: fictional research conversations and report files for reports-ui.mjs. */
+  const reportsMode = new URLSearchParams(location.search).get('reports') === '1' || window.__talkMapReports === true
 
   const DEMO_TITLES = {
     s1: '产品官网重构', s2: '周报自动汇总', s3: '客户反馈分析',
@@ -413,6 +415,478 @@
     if (saved.global !== undefined) payload.global = saved.global
   }
 
+  // ---- reports mock state (docs/REPORTS.md) ----------------------------
+  const eventSources = []
+  function emitSse(eventName, data) {
+    const frame = { data: JSON.stringify(data) }
+    for (const src of eventSources) {
+      src._dispatch(eventName, frame)
+    }
+  }
+
+  function buildReportsMock() {
+    const DAY = 86_400_000
+    const roots = {}
+
+    if (reportsMode) {
+      // Purely fictional workspace/session labels for report testing & screenshots.
+      const wsOverrides = {
+        'ws-daily': { title: '行业研究', path: 'D:/DemoResearch/industry' },
+        'ws-medkit': { title: '宏观与策略', path: 'D:/DemoResearch/macro' },
+        'ws-lab': { title: '量化工具箱', path: 'D:/DemoResearch/quant' },
+      }
+      for (const ws of workspaceList) {
+        if (wsOverrides[ws.workspaceId]) {
+          ws.title = wsOverrides[ws.workspaceId].title
+          ws.path = wsOverrides[ws.workspaceId].path
+        }
+      }
+      const fictionalTitles = {
+        s1: '光伏产业链梳理',
+        s2: '示例宏观周报',
+        s3: '储能电芯成本跟踪',
+        s4: '组件排产调研纪要',
+        s5: '逆变器出口月度复盘',
+        s6: '消费电子季度复盘',
+        s7: '新能源车销量看板',
+        s9: '因子回测模板整理',
+      }
+      for (const [id, title] of Object.entries(fictionalTitles)) {
+        if (sessionRows[id]) sessionRows[id] = { ...sessionRows[id], displayTitle: title }
+      }
+      Object.assign(userMessages, {
+        s1: '把上游硅料价格、组件排产和龙头估值整合成专题报告',
+        s2: '整理本周利率与 PMI 变化，更新周报里两张预测表',
+        s3: '跟踪 314Ah 电芯报价与碳酸锂传导',
+        s6: '汇总三季度手机与 AI PC 出货节奏',
+        s7: '把最新周度上险数据更新到看板',
+      })
+      Object.assign(digests, {
+        s1: {
+          atSeq: 18,
+          summary: '梳理了硅料—硅片—电池—组件四环节供需与盈利弹性，已产出专题报告及周报系列。',
+          keyFindings: ['TOPCon 渗透率接近高位', '硅料库存出现阶段性去化'],
+          nextStep: '补齐二季度海外装机敏感性测算',
+          generatedAt: T0 - 10 * MIN,
+        },
+        s2: {
+          atSeq: 9,
+          summary: '汇总本周国内 PMI、社融与美债利率走势，并修订了宏观周报核心结论。',
+          keyFindings: ['制造业景气小幅回升'],
+          nextStep: '核对下周议息会议前瞻',
+          generatedAt: T0 - 25 * MIN,
+        },
+      })
+      sessionsState = { ids: Object.keys(sessionRows), byId: { ...sessionRows } }
+
+      const rootA = 'D:/DemoResearch/industry'
+      const rootB = 'D:/DemoResearch/macro'
+      roots[rootA] = {
+        root: rootA,
+        stateFile: `${rootA}/.talk-pages/reports.json`,
+        scanning: false,
+        excludeRules: ['20_工作台/21_每日复盘/'],
+        files: [
+          // 1) Updated report owned by s1, last changed by s2 (cross-session ask target test!)
+          {
+            path: `${rootA}/20_工作台/报告/光伏产业链专题.html`,
+            rel: '20_工作台/报告/光伏产业链专题.html',
+            name: '光伏产业链专题.html',
+            kind: 'report',
+            owner: { sessionId: 's1', how: 'presented' },
+            touchedBy: [
+              { sessionId: 's2', at: T0 - 30 * MIN, how: 'edited' },
+              { sessionId: 's1', at: T0 - 2 * DAY, how: 'presented' },
+            ],
+            lastChangeBy: { sessionId: 's2', at: T0 - 30 * MIN },
+            description: '四环节产能、价格传导与龙头盈利对比（示例数据）',
+            firstSeenAt: T0 - 3 * DAY,
+            modifiedAt: T0 - 30 * MIN,
+            status: 'updated',
+            markedAt: T0 - DAY,
+            note: '第三章估值假设偏保守吗？',
+            changedSections: ['三、上游硅料供需', '五、盈利预测与敏感性'],
+          },
+          // 2) Version family (3 files: newest + 2 older folded)
+          {
+            path: `${rootA}/20_工作台/报告/光伏周报_20261218.md`,
+            rel: '20_工作台/报告/光伏周报_20261218.md',
+            name: '光伏周报_20261218.md',
+            kind: 'report',
+            owner: { sessionId: 's1', how: 'presented' },
+            touchedBy: [{ sessionId: 's1', at: T0 - 2 * 60 * MIN, how: 'presented' }],
+            lastChangeBy: { sessionId: 's1', at: T0 - 2 * 60 * MIN },
+            description: '最新一期示例光伏周报',
+            firstSeenAt: T0 - 2 * 60 * MIN,
+            modifiedAt: T0 - 2 * 60 * MIN,
+            status: 'unread',
+            family: '20_工作台/报告/光伏周报',
+          },
+          {
+            path: `${rootA}/20_工作台/报告/光伏周报_20261211.md`,
+            rel: '20_工作台/报告/光伏周报_20261211.md',
+            name: '光伏周报_20261211.md',
+            kind: 'report',
+            owner: { sessionId: 's1', how: 'presented' },
+            touchedBy: [{ sessionId: 's1', at: T0 - 7 * DAY, how: 'presented' }],
+            lastChangeBy: { sessionId: 's1', at: T0 - 7 * DAY },
+            description: '上周归档示例周报',
+            firstSeenAt: T0 - 7 * DAY,
+            modifiedAt: T0 - 7 * DAY,
+            status: 'read',
+            markedAt: T0 - 6 * DAY,
+            family: '20_工作台/报告/光伏周报',
+          },
+          {
+            path: `${rootA}/20_工作台/报告/光伏周报_20261204.md`,
+            rel: '20_工作台/报告/光伏周报_20261204.md',
+            name: '光伏周报_20261204.md',
+            kind: 'report',
+            owner: { sessionId: 's1', how: 'written' },
+            touchedBy: [{ sessionId: 's1', at: T0 - 14 * DAY, how: 'written' }],
+            lastChangeBy: { sessionId: 's1', at: T0 - 14 * DAY },
+            firstSeenAt: T0 - 14 * DAY,
+            modifiedAt: T0 - 14 * DAY,
+            status: 'read',
+            markedAt: T0 - 13 * DAY,
+            family: '20_工作台/报告/光伏周报',
+          },
+          // 3) Reading report outside workspace root (rel: null)
+          {
+            path: 'D:/ExternalArchive/参考白皮书_示例.pdf',
+            rel: null,
+            name: '参考白皮书_示例.pdf',
+            kind: 'report',
+            owner: { sessionId: 's1', how: 'presented' },
+            touchedBy: [{ sessionId: 's1', at: T0 - 4 * DAY, how: 'presented' }],
+            lastChangeBy: { sessionId: null, at: T0 - 5 * 60 * MIN },
+            description: '放在工作区目录之外的外部参考白皮书',
+            firstSeenAt: T0 - 4 * DAY,
+            modifiedAt: T0 - 5 * 60 * MIN,
+            status: 'reading',
+            markedAt: T0 - DAY,
+          },
+          // 4) Candidate entry
+          {
+            path: `${rootA}/20_工作台/报告/临时排产估算.md`,
+            rel: '20_工作台/报告/临时排产估算.md',
+            name: '临时排产估算.md',
+            kind: 'report',
+            owner: { sessionId: 's1', how: 'command' },
+            touchedBy: [{ sessionId: 's1', at: T0 - 45 * MIN, how: 'command' }],
+            lastChangeBy: { sessionId: 's1', at: T0 - 45 * MIN },
+            description: '命令执行期间新生成的文件，待确认归属',
+            firstSeenAt: T0 - 45 * MIN,
+            modifiedAt: T0 - 45 * MIN,
+            status: 'unread',
+            candidate: true,
+          },
+          // 4b) Unpresented .md written directly (countsForUnread: false -> must land in 其他文件)
+          {
+            path: `${rootA}/20_工作台/草稿/未呈现过程笔记.md`,
+            rel: '20_工作台/草稿/未呈现过程笔记.md',
+            name: '未呈现过程笔记.md',
+            kind: 'report',
+            owner: { sessionId: 's1', how: 'written' },
+            touchedBy: [{ sessionId: 's1', at: T0 - 70 * MIN, how: 'written' }],
+            lastChangeBy: { sessionId: 's1', at: T0 - 70 * MIN },
+            description: '会话写入但未显式呈现的 .md 文件（不计入待读）',
+            firstSeenAt: T0 - 70 * MIN,
+            modifiedAt: T0 - 70 * MIN,
+            status: 'unread',
+            countsForUnread: false,
+          },
+          // 5) Data & tool files (collapsed in 其他文件)
+          {
+            path: `${rootA}/20_工作台/数据/硅料报价示例.xlsx`,
+            rel: '20_工作台/数据/硅料报价示例.xlsx',
+            name: '硅料报价示例.xlsx',
+            kind: 'data',
+            owner: { sessionId: 's1', how: 'written' },
+            touchedBy: [{ sessionId: 's1', at: T0 - 3 * 60 * MIN, how: 'written' }],
+            lastChangeBy: { sessionId: 's1', at: T0 - 3 * 60 * MIN },
+            description: '示例月度价格台账',
+            firstSeenAt: T0 - 5 * DAY,
+            modifiedAt: T0 - 3 * 60 * MIN,
+            status: 'unread',
+          },
+          {
+            path: `${rootA}/20_工作台/脚本/build_pv_chart.py`,
+            rel: '20_工作台/脚本/build_pv_chart.py',
+            name: 'build_pv_chart.py',
+            kind: 'tool',
+            owner: { sessionId: 's1', how: 'written' },
+            touchedBy: [{ sessionId: 's1', at: T0 - DAY, how: 'written' }],
+            lastChangeBy: { sessionId: 's1', at: T0 - DAY },
+            firstSeenAt: T0 - 2 * DAY,
+            modifiedAt: T0 - DAY,
+            status: 'read',
+          },
+          // 6) Excluded file matching default rule 20_工作台/21_每日复盘/
+          {
+            path: `${rootA}/20_工作台/21_每日复盘/2026-12-18复盘.md`,
+            rel: '20_工作台/21_每日复盘/2026-12-18复盘.md',
+            name: '2026-12-18复盘.md',
+            kind: 'report',
+            owner: { sessionId: 's1', how: 'written' },
+            touchedBy: [{ sessionId: 's1', at: T0 - 6 * 60 * MIN, how: 'written' }],
+            lastChangeBy: { sessionId: null, at: T0 - 6 * 60 * MIN },
+            firstSeenAt: T0 - 6 * 60 * MIN,
+            modifiedAt: T0 - 6 * 60 * MIN,
+            status: 'unread',
+          },
+          // 7) Missing file with candidates
+          {
+            path: `${rootA}/20_工作台/报告/旧版产能规划.pptx`,
+            rel: '20_工作台/报告/旧版产能规划.pptx',
+            name: '旧版产能规划.pptx',
+            kind: 'report',
+            owner: { sessionId: 's1', how: 'presented' },
+            touchedBy: [{ sessionId: 's1', at: T0 - 10 * DAY, how: 'presented' }],
+            lastChangeBy: { sessionId: null, at: T0 - 2 * DAY },
+            description: '文件已移动或重命名，等待重新定位',
+            firstSeenAt: T0 - 10 * DAY,
+            modifiedAt: T0 - 4 * DAY,
+            status: 'unread',
+            missing: {
+              since: T0 - 2 * DAY,
+              candidates: [
+                `${rootA}/20_工作台/归档/产能规划_修订版.pptx`,
+                `${rootA}/20_工作台/报告/光伏产能规划_v2.pptx`,
+              ],
+            },
+          },
+          // 8) s2: 示例宏观周报 (unread + read)
+          {
+            path: `${rootA}/20_工作台/宏观/示例宏观周报_20261218.md`,
+            rel: '20_工作台/宏观/示例宏观周报_20261218.md',
+            name: '示例宏观周报_20261218.md',
+            kind: 'report',
+            owner: { sessionId: 's2', how: 'presented' },
+            touchedBy: [{ sessionId: 's2', at: T0 - 50 * MIN, how: 'presented' }],
+            lastChangeBy: { sessionId: 's2', at: T0 - 50 * MIN },
+            description: 'PMI、社融与利率本周小结（虚构示例）',
+            firstSeenAt: T0 - 50 * MIN,
+            modifiedAt: T0 - 50 * MIN,
+            status: 'unread',
+          },
+          // 9) s3: 储能电芯成本跟踪 (unread, inside a different folder for folder-exclude test!)
+          {
+            path: `${rootA}/20_工作台/储能周报/储能电芯报价跟踪.md`,
+            rel: '20_工作台/储能周报/储能电芯报价跟踪.md',
+            name: '储能电芯报价跟踪.md',
+            kind: 'report',
+            owner: { sessionId: 's3', how: 'presented' },
+            touchedBy: [{ sessionId: 's3', at: T0 - 90 * MIN, how: 'presented' }],
+            lastChangeBy: { sessionId: null, at: T0 - 90 * MIN },
+            description: '314Ah 与 280Ah 电芯周度示例报价',
+            firstSeenAt: T0 - 2 * DAY,
+            modifiedAt: T0 - 90 * MIN,
+            status: 'unread',
+          },
+        ],
+      }
+      const s7Files = []
+      for (let i = 1; i <= 12; i += 1) {
+        const num = String(i).padStart(2, '0')
+        s7Files.push({
+          path: `${rootB}/reports/ev/新能源车周度跟踪_${num}.html`,
+          rel: `reports/ev/新能源车周度跟踪_${num}.html`,
+          name: `新能源车周度跟踪_${num}.html`,
+          kind: 'report',
+          owner: { sessionId: 's7', how: 'presented' },
+          touchedBy: [{ sessionId: 's7', at: T0 - i * 40 * MIN, how: 'presented' }],
+          lastChangeBy: { sessionId: 's7', at: T0 - i * 40 * MIN },
+          description: `第 ${num} 期虚构上险与订单跟踪报告`,
+          firstSeenAt: T0 - i * DAY,
+          modifiedAt: T0 - i * 40 * MIN,
+          status: 'unread',
+        })
+      }
+      for (let i = 1; i <= 2; i += 1) {
+        s7Files.push({
+          path: `${rootB}/reports/ev/渗透率模型分析_0${i}.md`,
+          rel: `reports/ev/渗透率模型分析_0${i}.md`,
+          name: `渗透率模型分析_0${i}.md`,
+          kind: 'report',
+          owner: { sessionId: 's7', how: 'presented' },
+          touchedBy: [{ sessionId: 's7', at: T0 - i * 25 * MIN, how: 'edited' }],
+          lastChangeBy: { sessionId: 's6', at: T0 - i * 25 * MIN },
+          description: '分价格带渗透率弹性与盈利敏感性测算',
+          firstSeenAt: T0 - 5 * DAY,
+          modifiedAt: T0 - i * 25 * MIN,
+          status: 'updated',
+          markedAt: T0 - 2 * DAY,
+          changedSections: ['二、分车型结构变化', '四、2027 销量预测'],
+        })
+      }
+      for (let i = 1; i <= 4; i += 1) {
+        s7Files.push({
+          path: `${rootB}/reports/ev/历史月报归档_0${i}.md`,
+          rel: `reports/ev/历史月报归档_0${i}.md`,
+          name: `历史月报归档_0${i}.md`,
+          kind: 'report',
+          owner: { sessionId: 's7', how: 'presented' },
+          touchedBy: [{ sessionId: 's7', at: T0 - (10 + i) * DAY, how: 'presented' }],
+          lastChangeBy: { sessionId: 's7', at: T0 - (10 + i) * DAY },
+          firstSeenAt: T0 - (12 + i) * DAY,
+          modifiedAt: T0 - (10 + i) * DAY,
+          status: 'read',
+          markedAt: T0 - (9 + i) * DAY,
+        })
+      }
+      for (let i = 1; i <= 6; i += 1) {
+        s7Files.push({
+          path: `${rootB}/drafts/ev_note_0${i}.md`,
+          rel: `drafts/ev_note_0${i}.md`,
+          name: `ev_note_0${i}.md`,
+          kind: 'report',
+          owner: { sessionId: 's7', how: 'written' },
+          touchedBy: [{ sessionId: 's7', at: T0 - i * 3 * 60 * MIN, how: 'written' }],
+          lastChangeBy: { sessionId: 's7', at: T0 - i * 3 * 60 * MIN },
+          description: '未显式呈现的中间笔记（不计入待读）',
+          firstSeenAt: T0 - i * 3 * 60 * MIN,
+          modifiedAt: T0 - i * 3 * 60 * MIN,
+          status: 'unread',
+          countsForUnread: false,
+        })
+      }
+      for (let i = 1; i <= 4; i += 1) {
+        s7Files.push({
+          path: `${rootB}/data/sales_2026_q${i}.csv`,
+          rel: `data/sales_2026_q${i}.csv`,
+          name: `sales_2026_q${i}.csv`,
+          kind: 'data',
+          owner: { sessionId: 's7', how: 'written' },
+          touchedBy: [{ sessionId: 's7', at: T0 - i * DAY, how: 'written' }],
+          lastChangeBy: { sessionId: 's7', at: T0 - i * DAY },
+          firstSeenAt: T0 - i * DAY,
+          modifiedAt: T0 - i * DAY,
+          status: 'unread',
+        })
+      }
+      for (let i = 1; i <= 2; i += 1) {
+        s7Files.push({
+          path: `${rootB}/scripts/ev_plot_0${i}.py`,
+          rel: `scripts/ev_plot_0${i}.py`,
+          name: `ev_plot_0${i}.py`,
+          kind: 'tool',
+          owner: { sessionId: 's7', how: 'written' },
+          touchedBy: [{ sessionId: 's7', at: T0 - i * 2 * DAY, how: 'written' }],
+          lastChangeBy: { sessionId: 's7', at: T0 - i * 2 * DAY },
+          firstSeenAt: T0 - i * 2 * DAY,
+          modifiedAt: T0 - i * 2 * DAY,
+          status: 'read',
+        })
+      }
+      s7Files.push({
+        path: `${rootB}/reports/ev/待确认_电池回收简报.md`,
+        rel: 'reports/ev/待确认_电池回收简报.md',
+        name: '待确认_电池回收简报.md',
+        kind: 'report',
+        owner: { sessionId: 's7', how: 'command' },
+        touchedBy: [{ sessionId: 's7', at: T0 - 2 * 60 * MIN, how: 'command' }],
+        lastChangeBy: { sessionId: 's7', at: T0 - 2 * 60 * MIN },
+        firstSeenAt: T0 - 2 * 60 * MIN,
+        modifiedAt: T0 - 2 * 60 * MIN,
+        status: 'unread',
+        candidate: true,
+      })
+      s7Files.push({
+        path: `${rootB}/reports/ev/已移动_海外出口专题.pptx`,
+        rel: 'reports/ev/已移动_海外出口专题.pptx',
+        name: '已移动_海外出口专题.pptx',
+        kind: 'report',
+        owner: { sessionId: 's7', how: 'presented' },
+        touchedBy: [{ sessionId: 's7', at: T0 - 8 * DAY, how: 'presented' }],
+        lastChangeBy: { sessionId: null, at: T0 - 3 * DAY },
+        firstSeenAt: T0 - 8 * DAY,
+        modifiedAt: T0 - 3 * DAY,
+        status: 'unread',
+        missing: { since: T0 - 3 * DAY, candidates: [`${rootB}/archive/海外出口专题_v2.pptx`] },
+      })
+
+      roots[rootB] = {
+        root: rootB,
+        stateFile: `${rootB}/.talk-pages/reports.json`,
+        scanning: false,
+        excludeRules: [],
+        files: [
+          {
+            path: `${rootB}/reports/消费电子季度复盘.html`,
+            rel: 'reports/消费电子季度复盘.html',
+            name: '消费电子季度复盘.html',
+            kind: 'report',
+            owner: { sessionId: 's6', how: 'presented' },
+            touchedBy: [{ sessionId: 's6', at: T0 - 4 * 60 * MIN, how: 'presented' }],
+            lastChangeBy: { sessionId: 's6', at: T0 - 4 * 60 * MIN },
+            description: '示例季度出货量与毛利率汇总',
+            firstSeenAt: T0 - 3 * DAY,
+            modifiedAt: T0 - 4 * 60 * MIN,
+            status: 'unread',
+          },
+          ...s7Files,
+        ],
+      }
+    }
+
+    function matchRule(rel, rule) {
+      if (rel === null) return false
+      if (rule.endsWith('/')) return rel.startsWith(rule)
+      return rel === rule
+    }
+
+    function serializeRoot(rootState) {
+      const files = rootState.files.map((file) => {
+        const excludedBy = rootState.excludeRules.find(rule => matchRule(file.rel, rule))
+        const countsForUnread = file.countsForUnread === false
+          ? false
+          : file.kind === 'report'
+            && excludedBy === undefined
+            && file.missing === undefined
+            && file.candidate !== true
+        return {
+          ...file,
+          ...(excludedBy !== undefined ? { excludedBy } : { excludedBy: undefined }),
+          countsForUnread,
+        }
+      }).map((entry) => {
+        if (entry.excludedBy === undefined) delete entry.excludedBy
+        return entry
+      })
+      const bySession = {}
+      for (const entry of files) {
+        const sid = entry.owner.sessionId
+        if (!bySession[sid]) bySession[sid] = { total: 0, reports: 0, unread: 0, updated: 0, candidates: 0 }
+        const s = bySession[sid]
+        s.total += 1
+        if (entry.kind === 'report') s.reports += 1
+        if (entry.candidate === true) s.candidates += 1
+        if (entry.countsForUnread && entry.status === 'unread') s.unread += 1
+        if (entry.countsForUnread && entry.status === 'updated') s.updated += 1
+      }
+      return {
+        root: rootState.root,
+        stateFile: rootState.stateFile,
+        scanning: rootState.scanning,
+        excludeRules: [...rootState.excludeRules],
+        files,
+        bySession,
+      }
+    }
+
+    function findByPath(filePath) {
+      for (const rootState of Object.values(roots)) {
+        const idx = rootState.files.findIndex(f => f.path === filePath)
+        if (idx >= 0) return { rootState, file: rootState.files[idx], idx }
+      }
+      return null
+    }
+
+    return { roots, serializeRoot, findByPath }
+  }
+  const reportsMock = buildReportsMock()
+
   // ---- fetch / EventSource mocks ------------------------------------
   /** '/talk-pages/search' hits, and a switch to make the RPC path fail. */
   const searchRouteCalls = []
@@ -469,6 +943,98 @@
       }
       if (path.includes('/talk-pages/global') && body !== null && body.global !== undefined) {
         payload.global = body.global
+      }
+      // ---- reports mutation routes --------------------------------------
+      if (path.indexOf('/talk-pages/reports/mark') >= 0) {
+        if (Array.isArray(body?.paths)) {
+          const touchedRoots = new Set()
+          let count = 0
+          for (const p of body.paths) {
+            const found = reportsMock.findByPath(p)
+            if (!found) continue
+            found.file.status = body.status
+            found.file.markedAt = Date.now()
+            if (body.status !== 'updated') delete found.file.changedSections
+            touchedRoots.add(found.rootState.root)
+            count += 1
+          }
+          for (const r of touchedRoots) emitSse('reports', { root: r })
+          return json({ ok: true, count })
+        }
+        const found = reportsMock.findByPath(body?.path)
+        if (!found) return json({ error: 'not found' }, 404)
+        found.file.status = body.status
+        found.file.markedAt = Date.now()
+        if (body.status !== 'updated') delete found.file.changedSections
+        emitSse('reports', { root: found.rootState.root })
+        return json({ ok: true, entry: reportsMock.serializeRoot(found.rootState).files[found.idx] })
+      }
+      if (path.indexOf('/talk-pages/reports/note') >= 0) {
+        const found = reportsMock.findByPath(body?.path)
+        if (!found) return json({ error: 'not found' }, 404)
+        if (body.note && String(body.note).trim() !== '') found.file.note = String(body.note)
+        else delete found.file.note
+        emitSse('reports', { root: found.rootState.root })
+        return json({ ok: true, entry: reportsMock.serializeRoot(found.rootState).files[found.idx] })
+      }
+      if (path.indexOf('/talk-pages/reports/exclude') >= 0) {
+        const rootState = reportsMock.roots[String(body?.root ?? '')]
+        if (!rootState) return json({ error: 'unknown root' }, 404)
+        const rule = String(body?.rule ?? '')
+        if (body.on) {
+          if (rule && !rootState.excludeRules.includes(rule)) rootState.excludeRules.push(rule)
+        } else {
+          rootState.excludeRules = rootState.excludeRules.filter(r => r !== rule)
+        }
+        emitSse('reports', { root: rootState.root })
+        return json({ ok: true })
+      }
+      if (path.indexOf('/talk-pages/reports/assign') >= 0) {
+        const found = reportsMock.findByPath(body?.path)
+        if (!found) return json({ error: 'not found' }, 404)
+        found.file.owner = { sessionId: String(body.sessionId), how: 'assigned' }
+        delete found.file.candidate
+        emitSse('reports', { root: found.rootState.root })
+        return json({ ok: true, entry: reportsMock.serializeRoot(found.rootState).files[found.idx] })
+      }
+      if (path.indexOf('/talk-pages/reports/dismiss') >= 0) {
+        const found = reportsMock.findByPath(body?.path)
+        if (!found) return json({ error: 'not found' }, 404)
+        found.rootState.files.splice(found.idx, 1)
+        emitSse('reports', { root: found.rootState.root })
+        return json({ ok: true })
+      }
+      if (path.indexOf('/talk-pages/reports/relink') >= 0) {
+        const found = reportsMock.findByPath(body?.path)
+        if (!found) return json({ error: 'not found' }, 404)
+        const newPath = String(body.newPath ?? '')
+        found.file.movedFrom = found.file.rel ?? found.file.path
+        found.file.path = newPath
+        const prefix = found.rootState.root.replace(/\\/g, '/') + '/'
+        const norm = newPath.replace(/\\/g, '/')
+        found.file.rel = norm.startsWith(prefix) ? norm.slice(prefix.length) : null
+        found.file.name = norm.split('/').pop() || found.file.name
+        delete found.file.missing
+        emitSse('reports', { root: found.rootState.root })
+        return json({ ok: true, entry: reportsMock.serializeRoot(found.rootState).files[found.idx] })
+      }
+      if (path.indexOf('/talk-pages/reports/rescan') >= 0) {
+        const targets = body?.root && reportsMock.roots[body.root]
+          ? [reportsMock.roots[body.root]]
+          : Object.values(reportsMock.roots)
+        for (const r of targets) emitSse('reports', { root: r.root })
+        return json({ ok: true })
+      }
+      if (path.indexOf('/talk-pages/reports/open') >= 0) {
+        const found = reportsMock.findByPath(body?.path)
+        if (!found) return json({ error: 'not found' }, 404)
+        log('reports.open', { path: body.path, reveal: body.reveal === true })
+        if (found.file.status === 'unread' && body.reveal !== true) {
+          found.file.status = 'reading'
+          found.file.markedAt = Date.now()
+          emitSse('reports', { root: found.rootState.root })
+        }
+        return json({ ok: true, entry: reportsMock.serializeRoot(found.rootState).files[found.idx] })
       }
       if (demoMode === true) {
         try {
@@ -530,6 +1096,15 @@
       return json({ ok: true })
     }
     if (path.indexOf('/talk-pages/state') >= 0) return json(payload)
+    if (path.indexOf('/talk-pages/reports') >= 0) {
+      const parsed = new URL(path, location.origin)
+      const rootParam = parsed.searchParams.get('root') ?? ''
+      const rootState = reportsMock.roots[rootParam]
+      if (!rootState) {
+        return json({ error: 'root not tracked' }, 404)
+      }
+      return json(reportsMock.serializeRoot(rootState))
+    }
     if (path.indexOf('/talk-pages/defaults') >= 0) {
       return json({ model: { provider: 'deepseek', model: 'deepseek-v4-pro' }, preset: 'standard' })
     }
@@ -574,9 +1149,25 @@
     return json({})
   }
   window.EventSource = class EventSourceStub {
-    constructor(url) { this.url = url }
-    addEventListener() {}
-    close() {}
+    constructor(url) {
+      this.url = url
+      this._listeners = new Map()
+      eventSources.push(this)
+    }
+    addEventListener(type, fn) {
+      let list = this._listeners.get(type)
+      if (!list) { list = []; this._listeners.set(type, list) }
+      list.push(fn)
+    }
+    _dispatch(type, event) {
+      for (const fn of this._listeners.get(type) ?? []) {
+        try { fn(event) } catch { /* ignore listener error */ }
+      }
+    }
+    close() {
+      const idx = eventSources.indexOf(this)
+      if (idx >= 0) eventSources.splice(idx, 1)
+    }
   }
 
   // ---- fake cordis context --------------------------------------------
@@ -989,6 +1580,22 @@
     },
     /** The canvas global as served back to the client (boxes/pages/snap). */
     globalState() { return payload.global },
+    /** Toggle light/dark mode the exact way DSH's ThemePresenter does. */
+    setDark(dark) {
+      if (dark) document.body.setAttribute('data-ds-dark-theme', '')
+      else document.body.removeAttribute('data-ds-dark-theme')
+    },
+    /** Emit a mock SSE `reports` event for one workspace root. */
+    emitReports(rootPath) {
+      emitSse('reports', { root: rootPath })
+    },
+    /** Mutate a report entry directly in the mock (simulating a watcher/host update). */
+    touchReport(filePath, patch) {
+      const found = reportsMock.findByPath(filePath)
+      if (!found) throw new Error('unknown report path ' + filePath)
+      Object.assign(found.file, patch)
+      emitSse('reports', { root: found.rootState.root })
+    },
     /** Click a page tab by id (what a user does with the mouse). */
     openPage(pageId) {
       const tab = document.querySelector(`[data-talkmap-page-tab="${pageId}"]`)

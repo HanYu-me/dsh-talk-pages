@@ -8,6 +8,8 @@ import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import { canvas } from './canvas-store.ts'
 import { t } from './i18n.ts'
 import { PriorityBadge, PRIORITY_CLASS, type Priority } from './PriorityRail.tsx'
+import { ReportBadge } from './ReportBadge.tsx'
+import type { ReportsSessionSummary } from './reports-types.ts'
 import styles from './talk-pages.module.css'
 
 /** Which lamp the card wears; see the priority order in MapCanvas. */
@@ -82,6 +84,10 @@ export interface SessionCardData extends Record<string, unknown> {
   priority?: Priority
   /** The conversation is archived; clicking the card restores and opens it. */
   archived?: boolean
+  /** Summary of tracked report files owned by this session. */
+  reports?: ReportsSessionSummary
+  /** Brief highlight when jumped to from search or the unread panel. */
+  highlighted?: boolean
 }
 
 export type SessionCardNodeType = Node<SessionCardData, 'sessionCard'>
@@ -104,12 +110,15 @@ export function SessionCardNode(props: NodeProps<SessionCardNodeType>): React.JS
   const classNames = [styles['card']]
   if (data.ghost) classNames.push(styles['cardGhost'])
   if (selected === true) classNames.push(styles['cardSelected'])
+  if (data.highlighted === true) classNames.push(styles['cardHighlight'] ?? '')
   if (data.glow !== undefined) classNames.push(styles[LAMP_CLASS[data.glow]] ?? '')
   if (data.priority !== undefined) classNames.push(styles[PRIORITY_CLASS[data.priority]] ?? '')
   // A card with nothing to report recedes; hovering brings it back. Any status
-  // (lamp, unsent text, interrupted run) keeps it at full strength.
+  // (lamp, unsent text, interrupted run, unread/updated reports) keeps it at full strength.
+  const hasReportAlert = (data.reports?.unread ?? 0) > 0 || (data.reports?.updated ?? 0) > 0
   const quiet = data.current !== true && data.pinned !== true && data.priority === undefined
     && data.glow === undefined && data.pendingDraft !== true && data.interrupted !== true
+    && !hasReportAlert
   if (quiet) classNames.push(styles['cardQuiet'] ?? '')
 
   return (
@@ -123,6 +132,7 @@ export function SessionCardNode(props: NodeProps<SessionCardNodeType>): React.JS
       }}
       style={data.onPick !== undefined ? { cursor: 'pointer' } : undefined}
       data-talkmap-session={data.sessionId}
+      {...(data.highlighted === true ? { 'data-talkmap-highlighted': '1' } : {})}
     >
       {/* The conversation the map was opened from, marked like a reticle: four
         * corner brackets instead of a full frame. */}
@@ -213,6 +223,7 @@ export function SessionCardNode(props: NodeProps<SessionCardNodeType>): React.JS
           ? <span className={`${styles['cardChip']} ${styles['cardChipArchived']}`} title={t('card.archivedHint')} data-talkmap-archived="1">{t('card.archived')}</span>
           : null}
         {data.priority !== undefined ? <PriorityBadge priority={data.priority} /> : null}
+        <ReportBadge sessionId={data.sessionId} summary={data.reports} />
       </div>
       <Handle id="r" type="source" position={Position.Right} className={styles['cardHandle'] ?? ''} />
       <Handle id="b" type="source" position={Position.Bottom} className={styles['cardHandle'] ?? ''} />

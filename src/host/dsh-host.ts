@@ -233,7 +233,18 @@ export interface DigestHostServices {
 
 /** ctx.workspaceRegistry (subset; packages/workspace/workspace). */
 export interface WorkspaceRegistryService {
-  resolveByPath(path: string): Promise<{ attachSession(sessionId: string): Promise<void> } | undefined>
+  resolveByPath(path: string): Promise<{ path?: string; attachSession(sessionId: string): Promise<void> } | undefined>
+  list?(): Promise<readonly { path?: string; root?: string; cwd?: string }[]>
+  listWorkspaces?(): Promise<readonly { path?: string; root?: string; cwd?: string }[]>
+}
+
+/** The reports layer's injected surface. */
+export interface ReportsHostServices {
+  sessionQuery: SessionQueryService
+  workspaceRegistry: WorkspaceRegistryService
+  logger?: { info?(message: string): void; warn(message: string): void }
+  effect(callback: () => (() => void | Promise<void>), label?: string): void
+  on(event: string, listener: (...args: unknown[]) => void): () => void
 }
 
 /** The spawn layer's injected surface. */

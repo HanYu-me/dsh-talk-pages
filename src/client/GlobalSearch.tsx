@@ -1,16 +1,31 @@
 /** Global search panel for the map header (search runs on submit only). */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { SearchResults, type SearchHitView } from './SearchResults.tsx'
-
+import { canvasActions } from './canvas-actions.ts'
 import { t } from './i18n.ts'
 import { allCards, mapUi, sessionTitle } from './map-state.ts'
+import { reportsStore, reportsUi } from './reports-store.ts'
+import { renderMarkdownInline } from './markdown-inline.tsx'
+import { displayFolder, formatMonthDay } from './report-actions.ts'
 import { clearSearch, loadSearch, saveSearch } from './search-store.ts'
 import styles from './talk-pages.module.css'
 
 /** Storage scope of the header search. */
 const GLOBAL_SCOPE = 'global'
 
+interface ReportSearchHit {
+  path: string
+  name: string
+  folder: string
+  sessionId: string
+  cardId: string | undefined
+  ownerTitle: string
+  modifiedAt: number
+  status: string
+}
+
 export function GlobalSearch(props: { onOpenSession: (sessionId: string, q?: string) => void }): React.JSX.Element {
+  useSyncExternalStore(reportsStore.subscribe, reportsStore.getSnapshot)
   // Restored from the last session: jumping into a conversation closes this
   // panel, and coming back should show the same search again.
   const remembered = loadSearch<SearchHitView>(GLOBAL_SCOPE)
@@ -18,8 +33,11 @@ export function GlobalSearch(props: { onOpenSession: (sessionId: string, q?: str
   /** The query the visible results belong to (empty = panel closed). */
   const [submitted, setSubmitted] = useState('')
   const [hits, setHits] = useState<SearchHitView[]>(remembered?.hits ?? [])
+  const [reportHits, setReportHits] = useState<ReportSearchHit[]>([])
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  void searching
+  void error
 
   useEffect(() => {
     if (submitted === '') return
@@ -41,22 +59,29 @@ export function GlobalSearch(props: { onOpenSession: (sessionId: string, q?: str
   const dismiss = (): void => {
     setSubmitted('')
     setHits([])
+    setReportHits([])
     setQuery('')
     clearSearch(GLOBAL_SCOPE)
   }
 
-  /** Local filter over the cards the map has rendered — no corpus query. */
+  /** Local filter over the cards and loaded reports — no corpus query. */
   const run = (value: string): void => {
     const needle = value.trim().toLowerCase()
     if (needle === '') {
       setSubmitted('')
       setHits([])
+      setReportHits([])
       return
     }
     setSubmitted(value.trim())
     setSearching(false)
     setError(null)
-    const views = allCards()
+    const cards = allCards()
+    const cardBySession = new Map<string, string>()
+    for (const card of cards) {
+      if (!cardBySession.has(card.sessionId)) cardBySession.set(card.sessionId, card.cardId)
+    }
+    const views = cards
       .filter(card => card.title.toLowerCase().includes(needle)
         || card.preview.toLowerCase().includes(needle))
       .map(card => {
@@ -71,7 +96,20 @@ export function GlobalSearch(props: { onOpenSession: (sessionId: string, q?: str
           byTitle: titleHit,
         }
       })
+    const matchedReports: ReportSearchHit[] = reportsStore.allEntries()
+      .filter(({ entry }) => entry.name.toLowerCase().includes(needle))
+      .map(({ entry }) => ({
+        path: entry.path,
+        name: entry.name,
+        folder: displayFolder(entry),
+        sessionId: entry.owner.sessionId,
+        cardId: cardBySession.get(entry.owner.sessionId),
+        ownerTitle: sessionTitle(entry.owner.sessionId) ?? entry.owner.sessionId,
+        modifiedAt: entry.modifiedAt,
+        status: entry.status,
+      }))
     setHits(views)
+    setReportHits(matchedReports)
     saveSearch(GLOBAL_SCOPE, { query: value.trim(), hits: views })
   }
 
@@ -100,7 +138,7 @@ export function GlobalSearch(props: { onOpenSession: (sessionId: string, q?: str
       >
         {t('global.searchRun')}
       </button>
-      {(submitted !== '' || hits.length > 0)
+      {(submitted !== '' || hits.length > 0 || reportHits.length > 0)
         ? (
             <div
               className={styles['globalSearchBackdrop']}
@@ -126,9 +164,43 @@ export function GlobalSearch(props: { onOpenSession: (sessionId: string, q?: str
                   <SearchResults
                     query={submitted === '' ? query : submitted}
                     hits={hits}
-                    empty={t('map.noHit')}
+                    empty={reportHits.length > 0 ? '' : t('map.noHit')}
                     onOpenSession={(sessionId) => { props.onOpenSession(sessionId) }}
                   />
+                  {reportHits.length > 0
+                    ? (
+                        <div className={styles['reportSearchSection']} data-talkmap-report-search-section="">
+                          <div className={styles['reportSearchHead']}>
+                            {t('report.searchSection')} · {reportHits.length}
+                          </div>
+                          {reportHits.map(hit => (
+                            <button
+                              key={hit.path}
+                              type="button"
+                              className={styles['reportSearchHit']}
+                              data-talkmap-report-search-hit={hit.path}
+                              onClick={() => {
+                                dismiss()
+                                if (hit.cardId !== undefined) canvasActions.focusCard(hit.cardId)
+                                reportsUi.openDrawer(hit.sessionId, hit.path)
+                              }}
+                            >
+                              <div className={styles['reportSearchHitTop']}>
+                                <span className={styles['reportSearchHitName']}>
+                                  {renderMarkdownInline(hit.name, submitted === '' ? query : submitted).nodes}
+                                </span>
+                                <span className={styles['reportSearchHitDate']}>{formatMonthDay(hit.modifiedAt)}</span>
+                              </div>
+                              <div className={styles['reportSearchHitMeta']}>
+                                <span>{hit.ownerTitle}</span>
+                                <span className={styles['reportRowSep']}>·</span>
+                                <span className={styles['reportRowFolder']}>{hit.folder}</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )
+                    : null}
                 </div>
               </div>
             </div>

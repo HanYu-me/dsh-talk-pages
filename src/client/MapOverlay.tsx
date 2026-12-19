@@ -18,6 +18,7 @@ import { closeMapPanel, hideSidebarForMap, mapUi, openSessionInUi, restoreSideba
 import { MapCanvas } from './MapCanvas.tsx'
 import { unarchiveSession } from './session-actions.ts'
 import { PageTabs } from './PageTabs.tsx'
+import { reportsStore } from './reports-store.ts'
 import styles from './talk-pages.module.css'
 
 /**
@@ -87,6 +88,12 @@ export function MapOverlay(props: RootSlotStandardProps): React.JSX.Element {
   useSyncExternalStore(subscribeLocale, activeLocale, activeLocale)
   const fontStep = useSyncExternalStore(fontScale.subscribe, fontScale.getSnapshot)
   const archivedIds = props.useWorkspaces(state => state.archivedSessionIds)
+  const workspaceItems = props.useWorkspaces(state => state.items)
+
+  useEffect(() => {
+    const roots = workspaceItems.map(item => item.path).filter(p => typeof p === 'string' && p !== '')
+    reportsStore.ensureRoots(roots)
+  }, [workspaceItems])
 
   // The shell selected this panel: publish that so the sidebar button, the
   // hotkey and the context menu all agree on the state — and give the map the

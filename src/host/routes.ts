@@ -13,6 +13,8 @@ import { z } from 'zod'
 import type { DomainChanged, SessionQueryService, TalkMapHostServices } from './dsh-host.ts'
 import { isHumanMessage, textOfBlocks } from './digest/extract.ts'
 import type { DigestPipeline } from './digest/pipeline.ts'
+import { handleReportsRoute } from './reports/routes.ts'
+import type { ReportsTracker } from './reports/tracker.ts'
 import { SessionNotLiveError, type Spawner } from './spawn.ts'
 import { cardSchema, edgeSchema, globalSchema, DOMAIN_NAME, type TalkMapStore } from './store.ts'
 
@@ -44,6 +46,10 @@ export interface TalkMapRuntime {
   /** Sessions pulled from by at least one auto-push edge; the per-turn digest
    * trigger only fires for these (see the digest layer in src/index.ts). */
   autoPushSessions?: Set<string>
+  /** Reports tracker layer (needs sessionQuery + workspaceRegistry). */
+  reports?: ReportsTracker
+  /** Push an SSE `event: reports` frame to connected clients for `root`. */
+  notifyReportsChanged?: (root: string) => void
 }
 
 const MAX_BODY_BYTES = 1024 * 1024
@@ -152,6 +158,11 @@ export function mountTalkMapRoutes(
     for (const client of sseClients) client.write('event: reload\ndata: {}\n\n')
   })
 
+  runtime.notifyReportsChanged = (root: string) => {
+    const frame = `event: reports\ndata: ${JSON.stringify({ root })}\n\n`
+    for (const client of sseClients) client.write(frame)
+  }
+
   const ping = setInterval(() => {
     for (const client of sseClients) client.write(': ping\n\n')
   }, 25_000)
@@ -204,6 +215,10 @@ export function mountTalkMapRoutes(
 
         if (request.method === 'POST' && !sameOrigin(request)) {
           sendJson(response, 403, { error: 'cross-origin request refused' })
+          return
+        }
+
+        if (await handleReportsRoute(route, url, response, () => readJsonBody(request), runtime.reports)) {
           return
         }
 
@@ -465,6 +480,7 @@ export function mountTalkMapRoutes(
     clearInterval(ping)
     offChanged()
     offReload()
+    delete runtime.notifyReportsChanged
     for (const client of sseClients) client.end()
     sseClients.clear()
     unregister()

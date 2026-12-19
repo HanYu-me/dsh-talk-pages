@@ -7,6 +7,7 @@
  */
 import { talkMapApi } from './api.ts'
 import { setLocalePref } from './i18n.ts'
+import { reportsStore } from './reports-store.ts'
 import type { Box, Card, Digest, FrameGeometry, MapEdgeData, MapGlobal, Camera } from '../shared/model.ts'
 import { INBOX_BOARD_ID } from '../shared/model.ts'
 
@@ -235,7 +236,7 @@ export const canvas = {
         else digests[change.key] = change.value as Digest
         setState({ digests })
       }
-    }, () => { canvas.refresh() })
+    }, () => { canvas.refresh() }, (root) => { reportsStore.invalidate(root) })
   },
 
   moveCard(id: string, x: number, y: number): void {

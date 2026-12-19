@@ -464,6 +464,58 @@ try {
   check('SSE reports event refreshes unread count (ws-daily = 3)',
     (await page.locator('[data-talkmap-unread-btn]').getAttribute('data-talkmap-unread-count')) === '3')
 
+  // 12. Pin: 📌 in a drawer row moves the file to the 置顶 section, shows on the
+  // card badge and the toolbar, lists it in the pinned panel, and unpins there.
+  const pinTarget = '[data-talkmap-report-row$="光伏产业链专题.html"]'
+  if (!(await page.locator('[data-talkmap-report-drawer="s1"]').isVisible())) {
+    await mouseClick(page.locator('[data-talkmap-session="s1"]'), 0, -20)
+    await wait(400)
+  }
+  const pinnedBefore = await page.locator('[data-talkmap-pinned-btn]').getAttribute('data-talkmap-pinned-count')
+  await mouseClick(page.locator(`${pinTarget} [data-talkmap-report-pin]`))
+  await wait(500)
+  const pinPost = await page.evaluate(() =>
+    window.__harness.posts.find(p => p.path.includes('/talk-pages/reports/pin') && p.body?.pinned === true))
+  const inPinnedSection = await page.locator(`[data-talkmap-report-section="pinned"] ${pinTarget}`).count()
+  const inReportsSection = await page.locator(`[data-talkmap-report-section="reports"] ${pinTarget}`).count()
+  check('📌 in a drawer row pins the file into a 置顶 section at the top (not repeated below)',
+    pinPost !== undefined && inPinnedSection === 1 && inReportsSection === 0
+      && (await page.locator(`${pinTarget} [data-talkmap-report-pin="on"]`).count()) === 1,
+    `post=${pinPost !== undefined}, pinnedSection=${inPinnedSection}, reportsSection=${inReportsSection}`)
+  check('card badge and toolbar show the pinned count',
+    (await page.locator('[data-talkmap-report-badge="s1"] [data-talkmap-report-pinned="1"]').count()) === 1
+      && pinnedBefore === '0'
+      && (await page.locator('[data-talkmap-pinned-btn]').getAttribute('data-talkmap-pinned-count')) === '1',
+    `before=${pinnedBefore}`)
+  await setTheme(false)
+  await page.screenshot({ path: path.join(SHOTS, 'reports-pinned-drawer-light.png') })
+
+  await mouseClick(page.locator('[data-talkmap-pinned-btn]'))
+  await wait(300)
+  check('📌 置顶 button opens the pinned panel (and closes the drawer)',
+    await page.locator('[data-talkmap-pinned-panel]').isVisible()
+      && (await page.locator('[data-talkmap-pinned-file$="光伏产业链专题.html"]').count()) === 1
+      && (await page.locator('[data-talkmap-report-drawer]').count()) === 0)
+  await page.screenshot({ path: path.join(SHOTS, 'reports-pinned-panel-light.png') })
+
+  await mouseClick(page.locator('[data-talkmap-pinned-file$="光伏产业链专题.html"] button').first())
+  await wait(400)
+  check('clicking a pinned file opens the drawer at it',
+    await page.locator('[data-talkmap-report-drawer="s1"]').isVisible()
+      && (await page.locator(`${pinTarget}[data-talkmap-report-highlighted="1"]`).count()) === 1)
+
+  await mouseClick(page.locator('[data-talkmap-pinned-btn]'))
+  await wait(300)
+  await mouseClick(page.locator('[data-talkmap-pinned-unpin$="光伏产业链专题.html"]'))
+  await wait(500)
+  check('unpin in the panel clears it everywhere',
+    (await page.locator('[data-talkmap-pinned-btn]').getAttribute('data-talkmap-pinned-count')) === '0'
+      && (await page.locator('[data-talkmap-pinned-file]').count()) === 0
+      && (await page.locator('[data-talkmap-report-badge="s1"] [data-talkmap-report-pinned]').count()) === 0)
+  await page.keyboard.press('Escape')
+  await wait(200)
+  check('Escape closes the pinned panel', (await page.locator('[data-talkmap-pinned-panel]').count()) === 0)
+
   check('no console/page errors', pageErrors.length === 0, pageErrors.join(' | '))
 } finally {
   await browser.close()

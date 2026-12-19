@@ -53,6 +53,8 @@ export interface FileRecord {
   modifiedAt?: number
   mark?: FileMark
   note?: string
+  /** When the user pinned this file (null/absent = not pinned). */
+  pinnedAt?: number | null
   candidate?: boolean
   missing?: FileMissing | null
   movedFrom?: string | null
@@ -82,6 +84,7 @@ export interface ReportEntry {
   status: ReportStatus
   markedAt?: number
   note?: string
+  pinnedAt?: number
   changedSections?: string[]
   excludedBy?: string
   countsForUnread: boolean
@@ -97,6 +100,7 @@ export interface SessionReportCounts {
   unread: number
   updated: number
   candidates: number
+  pinned: number
 }
 
 export interface ReportsResponse {

@@ -918,6 +918,9 @@ export class ReportsTracker {
         if ((existingTarget.note ?? '') === '' && (record.note ?? '') !== '') {
           existingTarget.note = record.note
         }
+        if (existingTarget.pinnedAt == null && record.pinnedAt != null) {
+          existingTarget.pinnedAt = record.pinnedAt
+        }
         existingTarget.missing = null
         existingTarget.updatedAt = now
       }
@@ -1267,6 +1270,7 @@ export class ReportsTracker {
       status,
       ...(mark?.at !== undefined ? { markedAt: mark.at } : {}),
       ...(record.note !== undefined && record.note !== '' ? { note: record.note } : {}),
+      ...(typeof record.pinnedAt === 'number' ? { pinnedAt: record.pinnedAt } : {}),
       ...(status === 'updated' ? { changedSections: changedSections ?? [] } : {}),
       ...(excludedBy !== undefined ? { excludedBy } : {}),
       countsForUnread,
@@ -1290,7 +1294,7 @@ export class ReportsTracker {
     const files: ReportEntry[] = []
     const bySession: Record<string, SessionReportCounts> = {}
     for (const sessionId of this.getCardSessionsForRoot(allowedRoot)) {
-      bySession[sessionId] = { total: 0, reports: 0, unread: 0, updated: 0, candidates: 0 }
+      bySession[sessionId] = { total: 0, reports: 0, unread: 0, updated: 0, candidates: 0, pinned: 0 }
     }
 
     for (const [key, record] of Object.entries(bucket.state.files)) {
@@ -1298,12 +1302,13 @@ export class ReportsTracker {
       files.push(entry)
       const ownerId = entry.owner.sessionId
       if (bySession[ownerId] === undefined) {
-        bySession[ownerId] = { total: 0, reports: 0, unread: 0, updated: 0, candidates: 0 }
+        bySession[ownerId] = { total: 0, reports: 0, unread: 0, updated: 0, candidates: 0, pinned: 0 }
       }
       const counts = bySession[ownerId]!
       counts.total += 1
       if (entry.kind === 'report') counts.reports += 1
       if (entry.candidate === true) counts.candidates += 1
+      if (entry.pinnedAt !== undefined) counts.pinned += 1
       if (entry.countsForUnread && entry.status === 'unread') counts.unread += 1
       if (entry.countsForUnread && entry.status === 'updated') counts.updated += 1
     }
@@ -1374,6 +1379,18 @@ export class ReportsTracker {
     if (found === null) return null
     const { bucket, key, record } = found
     record.note = note
+    record.updatedAt = Date.now()
+    this.scheduleSave(bucket)
+    this.notifyChange(bucket)
+    return this.buildEntryAsync(bucket, key, record)
+  }
+
+  /** Pin or unpin a file; pinned files are listed first and on the card. */
+  async setPinned(absPath: string, pinned: boolean): Promise<ReportEntry | null> {
+    const found = await this.findBucketByPath(absPath)
+    if (found === null) return null
+    const { bucket, key, record } = found
+    record.pinnedAt = pinned ? Date.now() : null
     record.updatedAt = Date.now()
     this.scheduleSave(bucket)
     this.notifyChange(bucket)

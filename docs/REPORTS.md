@@ -164,7 +164,7 @@ interface ReportsResponse {
   scanning: boolean
   excludeRules: string[]
   files: ReportEntry[]
-  bySession: Record<string, { total: number; reports: number; unread: number; updated: number; candidates: number }>
+  bySession: Record<string, { total: number; reports: number; unread: number; updated: number; candidates: number; pinned: number }>
 }
 interface ReportEntry {
   path: string                 // absolute, this machine
@@ -180,6 +180,7 @@ interface ReportEntry {
   status: 'unread' | 'reading' | 'read' | 'updated'
   markedAt?: number
   note?: string
+  pinnedAt?: number            // set while the user has the file pinned
   changedSections?: string[]   // only when status === 'updated'
   excludedBy?: string          // matching exclude rule (local, or "<rule> (<root>)" when matched in another registered root)
   countsForUnread: boolean     // kind === 'report' && (presented || ext in .html/.htm/.pdf/.docx/.pptx) && !hasHiddenOrDraftSegment && !excludedBy && !missing && !candidate
@@ -206,6 +207,7 @@ for unread, even when presented.
 |---|---|---|
 | `/talk-pages/reports/mark` | `{ path, status: 'unread'\|'reading'\|'read' }` or `{ paths: string[], status }` | sets the mark against the current fingerprint (single answers `{ ok: true, entry }`; bulk answers `{ ok: true, count }`) |
 | `/talk-pages/reports/note` | `{ path, note }` | note text ('' clears) |
+| `/talk-pages/reports/pin` | `{ path, pinned: boolean }` | pin / unpin; stored as `pinnedAt` in the state file, independent of the read state |
 | `/talk-pages/reports/exclude` | `{ root, rule, on: boolean }` | add/remove an exclude rule |
 | `/talk-pages/reports/assign` | `{ path, sessionId }` | confirm a candidate or attach a file by hand (sessionId must be a card session) |
 | `/talk-pages/reports/dismiss` | `{ path }` | drop a candidate or missing entry |

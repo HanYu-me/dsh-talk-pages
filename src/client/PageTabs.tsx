@@ -63,6 +63,22 @@ export function PageTabs(props: RootSlotStandardProps): React.JSX.Element {
     }
     return n
   }, [reportsSnap.version, reportsUiState.unreadScope, canvasState.cards, boxes, sessionPage, activePage])
+  const pinnedCount = useMemo(() => {
+    const pageSessions = reportsUiState.unreadScope === 'page'
+      ? new Set(
+          Object.values(canvasState.cards)
+            .filter(card => pageOfCard(card, boxes, sessionPage) === activePage)
+            .map(card => card.sessionId),
+        )
+      : null
+    let n = 0
+    for (const { entry } of reportsStore.allEntries()) {
+      if (entry.pinnedAt === undefined) continue
+      if (pageSessions !== null && !pageSessions.has(entry.owner.sessionId)) continue
+      n += 1
+    }
+    return n
+  }, [reportsSnap.version, reportsUiState.unreadScope, canvasState.cards, boxes, sessionPage, activePage])
 
   return (
     <div className={styles['pageTabs']} role="tablist" aria-label={t('page.tabs')} data-talkmap-pages="">
@@ -88,6 +104,17 @@ export function PageTabs(props: RootSlotStandardProps): React.JSX.Element {
         })}
       </div>
       <span className={styles['pageTabsSpace']} />
+      <button
+        type="button"
+        className={`${styles['pageAction']}${reportsUiState.pinnedOpen ? ` ${styles['pageActionOn']}` : ''}`}
+        aria-pressed={reportsUiState.pinnedOpen}
+        title={t('report.pinnedPanelTitle')}
+        data-talkmap-pinned-btn=""
+        data-talkmap-pinned-count={pinnedCount}
+        onClick={() => { reportsUi.togglePinned() }}
+      >
+        {t('report.pinnedBtn', { n: String(pinnedCount) })}
+      </button>
       <button
         type="button"
         className={`${styles['pageAction']}${reportsUiState.unreadOpen ? ` ${styles['pageActionOn']}` : ''}${unreadCount > 0 ? ` ${styles['reportUnreadBtnActive']}` : ''}`}

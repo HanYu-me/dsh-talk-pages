@@ -741,7 +741,8 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         // Yield Escape to an open report drawer / unread panel / context menu.
-        if (reportsUi.getSnapshot().drawerSessionId !== null || reportsUi.getSnapshot().unreadOpen) return
+        const reportsNow = reportsUi.getSnapshot()
+        if (reportsNow.drawerSessionId !== null || reportsNow.unreadOpen || reportsNow.pinnedOpen) return
         if (typeof document !== 'undefined' && document.querySelector('[role="menu"]') !== null) return
         event.stopPropagation()
         setSelectedIds(new Set())
@@ -2735,6 +2736,20 @@ function CanvasInner(props: RootSlotStandardProps): React.JSX.Element {
               titleOfSession={sessionId => renamedTitles[sessionId] ?? sessions.byId[sessionId]?.displayTitle ?? sessionId}
               onFocusCard={jumpToCard}
               onClose={() => { reportsUi.setUnreadOpen(false) }}
+            />
+          )
+        : null}
+      {reportsUiState.pinnedOpen
+        ? (
+            <UnreadReportsPanel
+              mode="pinned"
+              cards={canvasState.cards}
+              boxes={boxes}
+              activePage={activePage}
+              sessionPage={sessionWs}
+              titleOfSession={sessionId => renamedTitles[sessionId] ?? sessions.byId[sessionId]?.displayTitle ?? sessionId}
+              onFocusCard={jumpToCard}
+              onClose={() => { reportsUi.setPinnedOpen(false) }}
             />
           )
         : null}

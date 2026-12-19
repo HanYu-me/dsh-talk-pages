@@ -19,6 +19,10 @@ const noteBody = z.object({
   path: z.string().min(1),
   note: z.string(),
 })
+const pinBody = z.object({
+  path: z.string().min(1),
+  pinned: z.boolean(),
+})
 const excludeBody = z.object({
   root: z.string().min(1),
   rule: z.string().min(1),
@@ -102,6 +106,17 @@ export async function handleReportsRoute(
   if (route === 'POST /talk-pages/reports/note') {
     const body = noteBody.parse(await readBody())
     const entry = await tracker.setNote(body.path, body.note)
+    if (entry === null) {
+      sendJson(response, 404, { error: `no entry for ${body.path}` })
+      return true
+    }
+    sendJson(response, 200, { ok: true, entry })
+    return true
+  }
+
+  if (route === 'POST /talk-pages/reports/pin') {
+    const body = pinBody.parse(await readBody())
+    const entry = await tracker.setPinned(body.path, body.pinned)
     if (entry === null) {
       sendJson(response, 404, { error: `no entry for ${body.path}` })
       return true

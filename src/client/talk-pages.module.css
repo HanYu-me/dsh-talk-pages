@@ -2726,6 +2726,49 @@
 }
 :global(body[data-ds-dark-theme]) .reportBadgeUnread { color: #7cb3ff; }
 :global(body[data-ds-dark-theme]) .reportBadgeUpdated { color: #fbbf24; }
+.reportBadgePinned {
+  font-weight: 600;
+}
+
+/* 📌 toggle at the end of a report row's title line (and in the pinned panel). */
+.reportPinBtn {
+  flex: none;
+  margin-left: auto;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-size: calc(12px + var(--tm-font-step, 0px));
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.35;
+  filter: grayscale(1);
+  transition: opacity 120ms ease, background 120ms ease;
+}
+.reportPinBtn:hover {
+  opacity: 0.85;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.reportPinBtnOn {
+  opacity: 1;
+  filter: none;
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+}
+.reportPinBtn:disabled {
+  cursor: default;
+}
+.reportPinnedRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.reportPinnedRow .reportUnreadFileRow {
+  flex: 1;
+  min-width: 0;
+}
 
 .reportUnreadBtnActive {
   border-color: rgba(59, 130, 246, 0.55);

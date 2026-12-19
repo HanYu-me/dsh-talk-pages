@@ -1,6 +1,6 @@
 {
   "name": "dsh-talk-pages",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Workspace pages for DeepSeek Harness conversations: one page per workspace, freely placed conversation cards, links, and named boxes that group conversations, plus the files each conversation produced with a read state per file.",
   "type": "module",
   "main": "lib/index.js",

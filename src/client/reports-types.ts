@@ -15,6 +15,8 @@ export interface ReportsSessionSummary {
   unread: number
   updated: number
   candidates: number
+  /** Absent on a host older than 0.3.3. */
+  pinned?: number
 }
 
 export interface ReportEntry {
@@ -31,6 +33,8 @@ export interface ReportEntry {
   status: ReportStatus
   markedAt?: number
   note?: string
+  /** Set while the user has the file pinned. */
+  pinnedAt?: number
   changedSections?: string[]
   excludedBy?: string
   countsForUnread: boolean

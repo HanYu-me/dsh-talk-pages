@@ -44,6 +44,7 @@ const ALLOWED_EXTRA_ROUTES = new Set([
   'GET /talk-pages/reports',
   'POST /talk-pages/reports/mark',
   'POST /talk-pages/reports/note',
+  'POST /talk-pages/reports/pin',
   'POST /talk-pages/reports/exclude',
   'POST /talk-pages/reports/assign',
   'POST /talk-pages/reports/dismiss',

@@ -857,13 +857,14 @@
       const bySession = {}
       for (const entry of files) {
         const sid = entry.owner.sessionId
-        if (!bySession[sid]) bySession[sid] = { total: 0, reports: 0, unread: 0, updated: 0, candidates: 0 }
+        if (!bySession[sid]) bySession[sid] = { total: 0, reports: 0, unread: 0, updated: 0, candidates: 0, pinned: 0 }
         const s = bySession[sid]
         s.total += 1
         if (entry.kind === 'report') s.reports += 1
         if (entry.candidate === true) s.candidates += 1
         if (entry.countsForUnread && entry.status === 'unread') s.unread += 1
         if (entry.countsForUnread && entry.status === 'updated') s.updated += 1
+        if (typeof entry.pinnedAt === 'number') s.pinned += 1
       }
       return {
         root: rootState.root,
@@ -966,6 +967,14 @@
         found.file.status = body.status
         found.file.markedAt = Date.now()
         if (body.status !== 'updated') delete found.file.changedSections
+        emitSse('reports', { root: found.rootState.root })
+        return json({ ok: true, entry: reportsMock.serializeRoot(found.rootState).files[found.idx] })
+      }
+      if (path.indexOf('/talk-pages/reports/pin') >= 0) {
+        const found = reportsMock.findByPath(body?.path)
+        if (!found) return json({ error: 'not found' }, 404)
+        if (body.pinned === true) found.file.pinnedAt = Date.now()
+        else delete found.file.pinnedAt
         emitSse('reports', { root: found.rootState.root })
         return json({ ok: true, entry: reportsMock.serializeRoot(found.rootState).files[found.idx] })
       }

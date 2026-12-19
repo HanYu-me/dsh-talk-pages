@@ -14,6 +14,7 @@ import {
   displayFolder,
   formatMonthDay,
   groupVersionFamilies,
+  statusMeta,
   parentFolderRule,
   type FamilyGroup,
 } from './report-actions.ts'
@@ -34,15 +35,6 @@ export interface ReportDrawerProps {
   onClose: () => void
 }
 
-function statusMeta(status: ReportEntry['status']): { labelKey: string; className: string } {
-  switch (status) {
-    case 'unread': return { labelKey: 'report.status.unread', className: 'reportStatusUnread' }
-    case 'reading': return { labelKey: 'report.status.reading', className: 'reportStatusReading' }
-    case 'read': return { labelKey: 'report.status.read', className: 'reportStatusRead' }
-    case 'updated': return { labelKey: 'report.status.updated', className: 'reportStatusUpdated' }
-  }
-}
-
 function attributionText(entry: ReportEntry): string {
   const date = formatMonthDay(entry.lastChangeBy.at || entry.modifiedAt)
   const byId = entry.lastChangeBy.sessionId
@@ -55,6 +47,34 @@ interface MoreMenuRequest {
   entry: ReportEntry
   anchorRect: DOMRect
   onOpenNote: () => void
+}
+
+/** 📌 toggle at the end of a row's title line; pinning never changes the read state. */
+function PinButton(props: {
+  entry: ReportEntry
+  root: string
+  disabled: boolean
+  onRun: (fn: () => Promise<void>) => Promise<void>
+}): React.JSX.Element {
+  const pinned = props.entry.pinnedAt !== undefined
+  const label = pinned ? t('report.action.unpin') : t('report.action.pin')
+  return (
+    <button
+      type="button"
+      className={`${styles['reportPinBtn']}${pinned ? ` ${styles['reportPinBtnOn']}` : ''}`}
+      title={label}
+      aria-label={label}
+      aria-pressed={pinned}
+      disabled={props.disabled}
+      data-talkmap-report-pin={pinned ? 'on' : 'off'}
+      onClick={(event) => {
+        event.stopPropagation()
+        void props.onRun(() => reportsStore.pin(props.entry.path, !pinned, props.root))
+      }}
+    >
+      📌
+    </button>
+  )
 }
 
 function ReportRow(props: {
@@ -142,6 +162,7 @@ function ReportRow(props: {
         {isMissing
           ? <span className={`${styles['reportTagChip']} ${styles['reportTagMissing']}`}>{t('report.tag.missing')}</span>
           : null}
+        <PinButton entry={entry} root={root} disabled={busy} onRun={run} />
       </div>
 
       <div className={styles['reportRowMeta']}>
@@ -549,17 +570,23 @@ export function ReportDrawer(props: ReportDrawerProps): React.JSX.Element {
   )
 
   const categorized = useMemo(() => {
+    const pinned: ReportEntry[] = []
     const reports: ReportEntry[] = []
     const candidates: ReportEntry[] = []
     const others: ReportEntry[] = []
     const missing: ReportEntry[] = []
     for (const entry of entries) {
-      if (entry.missing !== undefined) missing.push(entry)
+      if (entry.pinnedAt !== undefined) pinned.push(entry)
+      else if (entry.missing !== undefined) missing.push(entry)
       else if (entry.candidate === true) candidates.push(entry)
       else if (!entry.countsForUnread) others.push(entry)
       else reports.push(entry)
     }
     return {
+      // Each pinned file stands on its own (newest pin first), no family folding.
+      pinned: [...pinned]
+        .sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0))
+        .map(entry => ({ key: entry.path, newest: entry, older: [] })),
       reports: groupVersionFamilies(reports),
       candidates: groupVersionFamilies(candidates),
       others: groupVersionFamilies(others),
@@ -763,6 +790,26 @@ export function ReportDrawer(props: ReportDrawerProps): React.JSX.Element {
                 <span>{error}</span>
                 <button type="button" className={styles['reportMiniBtn']} onClick={() => { setError(null) }}>×</button>
               </div>
+            )
+          : null}
+
+        {categorized.pinned.length > 0
+          ? (
+              <section className={styles['reportSection']} data-talkmap-report-section="pinned">
+                <div className={styles['reportSectionHead']}>
+                  <span>📌 {t('report.section.pinned')}</span>
+                  <span className={styles['reportSectionCount']}>{categorized.pinned.length}</span>
+                </div>
+                <FamilyList
+                  groups={categorized.pinned}
+                  root={root}
+                  sessionId={props.sessionId}
+                  highlightPath={props.highlightPath}
+                  cardSessionIds={props.cardSessionIds}
+                  onBusyError={setError}
+                  onOpenMore={openMore}
+                />
+              </section>
             )
           : null}
 

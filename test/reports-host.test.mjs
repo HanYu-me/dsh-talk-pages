@@ -385,6 +385,29 @@ try {
     assert.equal(entry.status, 'read', 'script/style/comment-only HTML edit must not turn read into updated')
   })
 
+  await ok('pin sets pinnedAt and the per-session count; unpin clears it; state file keeps it', async () => {
+    const pinned = await call('POST', '/talk-pages/reports/pin', { path: presentedPath, pinned: true })
+    assert.equal(pinned.status, 200)
+    assert.equal(typeof pinned.json.entry.pinnedAt, 'number')
+    assert.equal(pinned.json.entry.status, 'read', 'pinning does not touch the read state')
+    const { json } = await call('GET', `/talk-pages/reports?root=${encodeURIComponent(WORKSPACE)}`)
+    const entry = json.files.find(f => f.path === presentedPath)
+    assert.equal(entry.pinnedAt, pinned.json.entry.pinnedAt)
+    assert.equal(json.bySession[entry.owner.sessionId].pinned, 1)
+    await sleep(1300)
+    const saved = JSON.parse(readFileSync(path.join(WORKSPACE, '.talk-pages', 'reports.json'), 'utf8'))
+    assert.equal(typeof saved.files[path.relative(WORKSPACE, presentedPath)].pinnedAt, 'number')
+
+    const unpinned = await call('POST', '/talk-pages/reports/pin', { path: presentedPath, pinned: false })
+    assert.equal(unpinned.status, 200)
+    assert.equal(unpinned.json.entry.pinnedAt, undefined)
+    const after = await call('GET', `/talk-pages/reports?root=${encodeURIComponent(WORKSPACE)}`)
+    assert.equal(after.json.bySession[entry.owner.sessionId].pinned, 0)
+
+    const missing = await call('POST', '/talk-pages/reports/pin', { path: path.join(WORKSPACE, 'nope.html'), pinned: true })
+    assert.equal(missing.status, 404)
+  })
+
   await ok('exclude rule sets excludedBy and countsForUnread false', async () => {
     emit('session/event',
       { header: { id: 'session-card-1', cwd: WORKSPACE } },

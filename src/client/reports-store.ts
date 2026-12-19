@@ -4,7 +4,7 @@
  *   refetch (~300ms), shared by SessionCard badges, ReportDrawer, unread panel,
  *   and GlobalSearch.
  * - reportsUi: which conversation's report drawer is open (and optional
- *   highlighted file path), plus whether the unread panel is open.
+ *   highlighted file path), plus whether the unread or pinned panel is open.
  */
 import { talkMapApi, type ApiError } from './api.ts'
 import type {
@@ -62,6 +62,7 @@ function rebuildSnapshot(): void {
           unread: prev.unread + summary.unread,
           updated: prev.updated + summary.updated,
           candidates: prev.candidates + summary.candidates,
+          pinned: (prev.pinned ?? 0) + (summary.pinned ?? 0),
         }
       }
     }
@@ -217,6 +218,11 @@ export const reportsStore = {
     const root = rootHint ?? findRootForPath(filePath)
     if (root !== undefined && root !== '') await this.refresh(root)
   },
+  async pin(filePath: string, pinned: boolean, rootHint?: string): Promise<void> {
+    await talkMapApi.pinReport(filePath, pinned)
+    const root = rootHint ?? findRootForPath(filePath)
+    if (root !== undefined && root !== '') await this.refresh(root)
+  },
   async exclude(root: string, rule: string, on: boolean): Promise<void> {
     await talkMapApi.excludeReport(root, rule, on)
     await this.refresh(root)
@@ -258,10 +264,18 @@ export interface ReportsUiState {
   readonly drawerSessionId: string | null
   readonly highlightPath: string | null
   readonly unreadOpen: boolean
+  readonly pinnedOpen: boolean
+  /** Shared by the unread and pinned panels (and their button counts). */
   readonly unreadScope: UnreadScope
 }
 
-let uiState: ReportsUiState = { drawerSessionId: null, highlightPath: null, unreadOpen: false, unreadScope: 'page' }
+let uiState: ReportsUiState = {
+  drawerSessionId: null,
+  highlightPath: null,
+  unreadOpen: false,
+  pinnedOpen: false,
+  unreadScope: 'page',
+}
 const uiListeners = new Set<Listener>()
 
 function setUiState(patch: Partial<ReportsUiState>): void {
@@ -282,6 +296,7 @@ export const reportsUi = {
       drawerSessionId: sessionId,
       highlightPath: highlightPath ?? null,
       unreadOpen: false,
+      pinnedOpen: false,
     })
   },
   closeDrawer(): void {
@@ -294,7 +309,14 @@ export const reportsUi = {
   },
   setUnreadOpen(open: boolean): void {
     if (uiState.unreadOpen === open) return
-    setUiState({ unreadOpen: open, ...(open ? { drawerSessionId: null, highlightPath: null } : {}) })
+    setUiState({ unreadOpen: open, ...(open ? { pinnedOpen: false, drawerSessionId: null, highlightPath: null } : {}) })
+  },
+  setPinnedOpen(open: boolean): void {
+    if (uiState.pinnedOpen === open) return
+    setUiState({ pinnedOpen: open, ...(open ? { unreadOpen: false, drawerSessionId: null, highlightPath: null } : {}) })
+  },
+  togglePinned(): void {
+    this.setPinnedOpen(!uiState.pinnedOpen)
   },
   setUnreadScope(scope: UnreadScope): void {
     if (uiState.unreadScope === scope) return

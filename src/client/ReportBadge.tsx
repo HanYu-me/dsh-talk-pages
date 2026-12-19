@@ -49,6 +49,14 @@ export function ReportBadge(props: {
             </span>
           )
         : null}
+      {(summary.pinned ?? 0) > 0
+        ? (
+            <span className={styles['reportBadgePinned']} data-talkmap-report-pinned={summary.pinned}>
+              {' · '}
+              {t('report.badge.pinned', { p: String(summary.pinned) })}
+            </span>
+          )
+        : null}
     </button>
   )
 }

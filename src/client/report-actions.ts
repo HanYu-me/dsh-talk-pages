@@ -121,6 +121,16 @@ export function askReportInSession(
 }
 
 /** Group entries into version families (newest first inside each group). */
+/** i18n key and CSS-module class of a status chip. */
+export function statusMeta(status: ReportEntry['status']): { labelKey: string; className: string } {
+  switch (status) {
+    case 'unread': return { labelKey: 'report.status.unread', className: 'reportStatusUnread' }
+    case 'reading': return { labelKey: 'report.status.reading', className: 'reportStatusReading' }
+    case 'read': return { labelKey: 'report.status.read', className: 'reportStatusRead' }
+    case 'updated': return { labelKey: 'report.status.updated', className: 'reportStatusUpdated' }
+  }
+}
+
 export interface FamilyGroup {
   key: string
   newest: ReportEntry

@@ -137,6 +137,9 @@ export const talkMapApi = {
   noteReport(path: string, note: string): Promise<ReportMutationResult> {
     return postJson<ReportMutationResult>('/talk-pages/reports/note', { path, note })
   },
+  pinReport(path: string, pinned: boolean): Promise<ReportMutationResult> {
+    return postJson<ReportMutationResult>('/talk-pages/reports/pin', { path, pinned })
+  },
   excludeReport(root: string, rule: string, on: boolean): Promise<ReportMutationResult> {
     return postJson<ReportMutationResult>('/talk-pages/reports/exclude', { root, rule, on })
   },
